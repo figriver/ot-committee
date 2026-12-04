@@ -1212,6 +1212,47 @@ a {
   opacity: 0.6;
   cursor: default;
 }
+/* "Continue with Google": a secondary/outline button, so the blue accent stays
+   on the primary action (send magic link) and the two don't compete. */
+.auth-oauth {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 14px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--heading);
+  cursor: pointer;
+}
+.auth-oauth:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.auth-oauth:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0;
+  color: var(--muted);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
 .auth-success {
   padding: 14px;
   border-radius: 8px;
