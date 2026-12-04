@@ -98,11 +98,7 @@ export async function GET(request: NextRequest) {
   const member = await findAllowlistedMember(email);
 
   if (!member) {
-    const outcome = await deleteOrphanAuthUser(user.id, email);
-    // Server-side only: what the allowlist said and what became of the user.
-    console.info(
-      `[auth/callback] refused uninvited google sign-in (schema=${activeAllowlistSchema()}, auth_user=${outcome})`,
-    );
+    await refuseAndLog(email, user.id, 'uninvited');
     return refuse('not_invited');
   }
 
@@ -117,9 +113,22 @@ export async function GET(request: NextRequest) {
   return apply(NextResponse.redirect(`${origin}/board`));
 }
 
-/** Kept separate so the unverified case logs the same way as the refusal. */
+/**
+ * Log the refusal and clean up after it.
+ *
+ * The cleanup must never decide the outcome: if the allowlist lookup or the
+ * delete throws (a schema the API can't reach, the Auth admin API down), the
+ * caller still signs the person out and still shows them the message. A 500
+ * here would leave them holding a session instead — harmless against
+ * `requireMember()`, but not what this route promises.
+ */
 async function refuseAndLog(email: string, userId: string, reason: string) {
-  const outcome = await deleteOrphanAuthUser(userId, email);
+  let outcome: string;
+  try {
+    outcome = await deleteOrphanAuthUser(userId, email);
+  } catch (err) {
+    outcome = `cleanup_failed: ${err instanceof Error ? err.message : String(err)}`;
+  }
   console.info(
     `[auth/callback] refused google sign-in (${reason}, schema=${activeAllowlistSchema()}, auth_user=${outcome})`,
   );
