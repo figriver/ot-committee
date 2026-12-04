@@ -9,8 +9,8 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 | 0 | Invite a whole committee in one paste | Done | Commit bbcaa53 on main, deployed to production (dpl_EahQeiVDgaSy338xSfZcBAWT86i5). Still needs a live check: read-only on production, full paste test on dev. |
 | 1 | Finish and review the upline report | Next | Branch `wip/upline-report` (40d3883). Migration 0023 not applied anywhere. Adds the `docx` dependency. |
 | 1b | Sign in with Google | Done | Fig's two live sign-ins both behaved correctly. His Google identity linked to his SAME auth user; nothing was created for the uninvited account. Baseline comparison in `docs/run-report-2026-12-04.md` (Run 05:48). |
-| 1c | Name the signups-disabled refusal | Needs decision | **Live**: merged as fe1c62a, deployed `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`. The uninvited account saw "Google sign-in didn't complete" because `disable_signup` makes GoTrue refuse with `error_code=signup_disabled`. Split out of `google_failed`. Fig to confirm the wording — see below. |
-| 1d | Create the auth user when a member is invited | Queued | The real fix behind 1c: 14 of 29 members have no `auth.users` row, so their first Google click is refused. Touches live data — needs Fig's OK and the SQL in the ask. |
+| 1c | Name the signups-disabled refusal | Done | **Live**: merged as fe1c62a, deployed `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`. Fig confirmed the both-cases wording stays. |
+| 1d | Create the auth user when a member is invited | Waiting on Fig | Code on branch `invite-creates-auth-user` (3952fb3), **not merged, not deployed**. Backfill rehearsed on dev and rolled back; `public` untouched. Fig gives the go — see below. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
 | 4 | Projects as a second checklist parent (Slice 4 start) | Queued | CHECKLIST.md describes how. CONFIRM this is the next Slice 4 piece Fig wants. |
@@ -97,31 +97,53 @@ would be told, falsely, that they are not invited. What is live:
 > sign-in will work from then on. If you haven't been invited, ask an admin to
 > add your email.
 
-Keep it, or swap to the literal wording (one line in `app/login/page.tsx`).
+**Fig chose to keep this wording (2026-12-04).** Settled.
 
 Worth a re-test: the same uninvited Google account now gets the new message.
 
 ## 1d. Create the auth user when a member is invited
 
-```
-Repo figriver/ot-committee. Branch invite-creates-auth-user off main.
+**Built and rehearsed. Waiting on Fig's go for production.** Branch
+`invite-creates-auth-user` (`3952fb3`) — not merged, not deployed. Full detail
+in `docs/run-report-2026-12-04.md` (Run 06:04).
 
-The real fix behind 1c. An auth user is only made when a magic link is SENT
-(lib/magic-link.ts), not when a member is invited — so 14 of the 29 production
-members have no auth.users row, and their first "Continue with Google" is
-refused by GoTrue before the app sees anything.
+What it does: `ensureAuthUser()` split out of `sendMagicLink`, called up front
+by the invite so an address gets its account even when the mailer fails, plus
+`scripts/backfill-auth-users.mjs` for the members who already have none. Sends
+nothing (admin `createUser`, not `inviteUserByEmail`). Sets `auth_uid` only —
+**not** `status`, because these people have not signed in.
 
-1. Create the confirmed auth user at invite time, in the same place the members
-   row is written (admin.createUser({email, email_confirm: true}), tolerating
-   "already registered" the way sendMagicLink already does).
-2. Backfill the 14 existing members who have none. This is a LIVE change:
-   put the exact list and the admin-API calls in the ask, back up first, and
-   rehearse on dev. Do not run it until Fig says yes.
-3. DB_SCHEMA=dev for all testing; typecheck and build must pass.
+Rehearsed on `dev`: created, linked, proved a later sign-in reuses the SAME
+user id, rolled back, dev restored. `public` untouched; every table verified
+byte-identical to the pre-run dump.
 
-Done when: a member invited on dev has an auth.users row immediately, and
-Google sign-in for that address reaches the board on the first click.
-```
+**Three things only Fig can do:**
+
+1. **Go/no-go on the production backfill — 13 members**, not 14:
+
+   ```bash
+   cd ~/ot-committee && git checkout invite-creates-auth-user
+   node scripts/backfill-auth-users.mjs --schema public            # dry run
+   node scripts/backfill-auth-users.mjs --schema public --apply \
+        --ledger ~/backups/ot-committee/backfill-ledger-public-$(date -u +%Y%m%dT%H%MZ).json
+   ```
+
+   Expected: `auth.users` 18 → 31, `public.members` still 29 rows, nothing
+   emailed. Rollback: `--rollback <ledger> --apply`, behind snapshot
+   `2026-12-04T05:29:34.893Z` and
+   `~/backups/ot-committee/pre-backfill-2026-12-04T0604Z.json`.
+
+2. **The malformed address on member `351be482-6d80-4701-af71-c93558752b11`.**
+   13 characters, one `@`, no dot in the domain — not a usable address, so it is
+   skipped. Only Fig has the real one. (The magic link can't reach them either;
+   the backfill just surfaced it.)
+
+3. **Merge and deploy the branch** — held until the backfill is approved too,
+   per his instruction.
+
+Separate, needs nothing: **4 members have an auth user but a null `auth_uid`.**
+They have an account and have never completed a sign-in; `auth_uid` fills in by
+itself when they do. Google already works for them.
 
 ## 2. Paste in the 8 missing report definitions
 

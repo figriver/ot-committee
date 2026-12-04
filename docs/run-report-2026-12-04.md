@@ -529,3 +529,182 @@ the committee's members are on mixed consumer domains).
   to update alongside this behaviour change. Reported, not invented mid-run.
 - The stranger's Google authorization code appears in the Supabase logs; it is
   single-use, was consumed at 05:44:34, and is deliberately not reproduced here.
+
+---
+
+## Run 06:04 UTC — the backfill, planned and rehearsed, NOT run on production
+
+Fig's answers: keep the both-cases wording (so nothing changed there), and yes
+to creating auth users for the members who have none.
+
+**Nothing was written to `public`.** The code is on branch
+`invite-creates-auth-user` (`3952fb3`), **not merged and not deployed**. The
+backfill has been rehearsed on `dev` and rolled back. It waits on Fig.
+
+### 1. Who it touches — 13, not 14
+
+Still 14 members with no auth user, but one of them **cannot be backfilled**:
+
+```
+SKIP  351be482-6d80-4701-af71-c93558752b11   not a well-formed email address
+```
+
+Its address is 13 characters shaped `xxxxxx@xxxxxx` — one `@`, and **no dot in
+the domain**, so there is no TLD. It dates from the original import
+(2026-07-20) and its `status` is `active` though `auth_uid` is null. The admin
+API will reject it. **Only Fig can fix that address**, and no guess should be
+made at it. Everything else proceeds without it.
+
+So the script creates **13** accounts. The 13 target member ids, all
+`role=member`, all `status=invited` (fingerprint = first 12 hex of the
+sha256 of the lowercased address, so rows can be matched without naming
+anyone):
+
+| # | member id | fp |
+|---|---|---|
+| 1 | `03b12abd-0068-4ac6-b90e-c583d72d0891` | `8f762df8c740` |
+| 2 | `1da4bca8-c1ed-4a8c-9e1e-91201ecda75a` | `f4bc58d595d0` |
+| 3 | `460ff2ac-71e7-475b-954d-2828d468483e` | `9e089cd432cf` |
+| 4 | `5ec175f8-0237-4bb2-8b61-6adab7f4e83d` | `d2b8218e6fdc` |
+| 5 | `6ea53b2b-34e1-4301-ad9a-c39e76d7a843` | `2aec83a8cb55` |
+| 6 | `8a110526-a2c9-4612-813a-dc5a438c0868` | `b27f4f7849cf` |
+| 7 | `ac0edcc1-3ac5-4680-bde2-a384b70c4e19` | `f32f4c1127b7` |
+| 8 | `b4eea097-1b66-4a41-9236-281848e0dbaa` | `84fe1bda4160` |
+| 9 | `cdbfa64f-d25a-4fb1-925d-306b3c9d23ce` | `8bd8355b6a34` |
+| 10 | `dd828b23-42de-4569-bb07-9bad455f51b7` | `a2419edfa670` |
+| 11 | `dfce8019-2878-4dac-8151-a8a50fe302bc` | `c3cf1d063314` |
+| 12 | `e622d476-afa8-444d-8b67-e0bd5b7df988` | `f8b45019f2fd` |
+| 13 | `f01cc135-3098-465d-a554-1d1ad8624584` | `4a2b3c103e73` |
+
+A second, **separate** finding, not part of this backfill and needing nothing:
+**4 members already have an auth user but a null `auth_uid`**. They have an
+account and have simply never completed a sign-in; `auth_uid` fills itself in
+when they do. Google already works for them today.
+
+### 2. The change
+
+| File | What |
+|---|---|
+| `lib/magic-link.ts` | `ensureAuthUser(email)` split out of `sendMagicLink`, returns the user id, idempotent |
+| `app/settings/members/actions.ts` | invite now calls it up front for every address and links `auth_uid`; a failure is per-address and reported |
+| `scripts/backfill-auth-users.mjs` | new — the same thing for members who already have none, plus its own rollback |
+
+`admin.createUser({ email, email_confirm: true })` **sends nothing**. It is not
+`inviteUserByEmail`. No member is contacted by any of this.
+
+The invite still sends its magic link as before. What changed is that account
+creation no longer *depends* on that send succeeding — which is the whole bug,
+since the mailer rate-limits and the code already expects it to.
+
+**`status` is deliberately left alone.** The sign-in paths set
+`status='active'` because someone just signed in. These 13 have not, and
+flipping them would wrongly report 13 members as active on the members screen.
+The backfill sets `auth_uid` and nothing else. This is a conscious deviation
+from "the same way the magic-link flow does today" — the *linking* is copied,
+the status change is not.
+
+Worth knowing for the risk assessment: **this grants nobody anything.**
+`lib/auth.ts` gates on the members row matched by **email**, not on `auth_uid`.
+These 13 were already fully entitled; they just had no account to sign in with.
+
+### 3. Safety built into the script
+
+- Dry run unless `--apply`.
+- Rejects a malformed address itself rather than letting the admin API decide.
+- Never creates, deletes or edits a members row; never touches a member who
+  already has an auth user.
+- Prints **no email addresses** — member ids and fingerprints only.
+- Writes a ledger of exactly what it created, which `--rollback` consumes.
+
+### 4. Backups, taken before any write
+
+- **Supabase snapshot `2026-12-04T05:29:34.893Z`, COMPLETED, physical.** Taken
+  before any of today's work. 8 retained; PITR is off.
+- **Logical dump:** `/home/claude-hal/backups/ot-committee/pre-backfill-2026-12-04T0604Z.json`
+  — all 18 `auth.users` ids, all 19 `auth.identities` (id, user_id, provider),
+  and `public.members` + `dev.members` as (id, auth_uid, role, status).
+  **Ids and links only — no emails, names or phones.**
+
+### 5. Dev rehearsal — done, and rolled back
+
+Seeded one throwaway dev member (`@example.invalid`) with no auth user, ran the
+backfill, proved it, rolled it back, removed the seed.
+
+```
+seed      dev member 176c37d6-…  auth_uid=null   auth_users 18, dev_members 6
+dry run   WOULD CREATE member 176c37d6-…  (+ SKIP the malformed dev row)
+apply     CREATED member 176c37d6-…  auth_user 27c7856a-8bd8-4987-8351-15b505a00201
+inspect   linked ok: true            auth_users 19
+signin    user id before == after    -> SAME user id, auth_users still 19
+rollback  deleted + unlinked         auth_users 18, auth_uid back to null
+cleanup   seed member removed        auth_users 18, dev_members 5
+```
+
+**The backfilled account is structurally identical to the one Google linked onto
+this morning** — which is the evidence that Google will work on these members'
+first click, rather than an assumption:
+
+```
+backfilled user: provider=email, identities=["email"], confirmed=true
+Fig's user before his Google sign-in: identities=["email"]
+Fig's user after:                     identities=["email","google"], SAME id
+```
+
+(The skip path was exercised on real data without being contrived: `dev` has its
+own malformed-address row, `ed7dd09a-…`.)
+
+**Live state is back to the baseline, verified field by field against the dump:**
+
+```
+auth_user_ids    baseline= 18  now= 18  identical=True
+identities       baseline= 19  now= 19  identical=True
+public_members   baseline= 29  now= 29  identical=True
+dev_members      baseline=  5  now=  5  identical=True
+```
+
+### 6. The exact production run, when Fig says go
+
+```bash
+cd ~/ot-committee && git checkout invite-creates-auth-user
+
+# 1. dry run — prints the 13, changes nothing
+node scripts/backfill-auth-users.mjs --schema public
+
+# 2. apply
+node scripts/backfill-auth-users.mjs --schema public --apply \
+     --ledger ~/backups/ot-committee/backfill-ledger-public-$(date -u +%Y%m%dT%H%MZ).json
+```
+
+Expected after: `auth.users` 18 → **31**, each new user linked to its member row,
+`public.members` still **29** rows, no row created or deleted, `status`
+untouched, nothing emailed.
+
+**Rollback:**
+
+```bash
+node scripts/backfill-auth-users.mjs --rollback <that ledger> --apply
+```
+
+It deletes exactly the auth user ids in the ledger and nulls `auth_uid` only
+where it still points at the user it made (`.eq('auth_uid', …)`), so a member who
+signed in meanwhile is left alone. Behind that: the snapshot and the logical dump.
+
+### 7. Still needs Fig — three things
+
+1. **Go/no-go on the backfill** against `public` (the command above).
+2. **The malformed address** on member `351be482-…` — only he can supply it.
+   Until then that member cannot use Google (the magic link can't reach them
+   either, so this is a pre-existing gap the backfill merely surfaced).
+3. **Merging/deploying the branch.** Held per his instruction: the invite-flow
+   change does not ship until the backfill is approved too.
+
+### Housekeeping
+
+- Every production database call this run was a `SELECT` through the guarded
+  read-only runner, or the dry run, which writes nothing.
+- No schema change, no migration.
+- Still no in-app help system in this repo. The members/invite screen's
+  behaviour changes on this branch and there is no article to update alongside
+  it — reported, not invented mid-run.
+- `npm run typecheck` and `npm run build` pass on the branch. `npm run lint`
+  remains unusable (deprecated `next lint` prompts interactively).
