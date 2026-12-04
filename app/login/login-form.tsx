@@ -2,6 +2,7 @@
 
 import { useActionState } from 'react';
 import { requestMagicLink, type LoginState } from './actions';
+import { GoogleButton } from './google-button';
 
 const INITIAL: LoginState = { ok: false, message: '' };
 
@@ -14,6 +15,15 @@ export function LoginForm({ notice }: { notice: string | null }) {
       <p className="auth-sub">Sign in to the org board</p>
 
       {notice && <div className="auth-alert">{notice}</div>}
+
+      {/* Both routes end at the same allowlist; Google's is enforced in
+          app/auth/callback/route.ts, the link's in app/auth/verify/route.ts. */}
+      <GoogleButton />
+      {!state.ok && (
+        <div className="auth-divider">
+          <span>or</span>
+        </div>
+      )}
 
       {state.ok ? (
         <div className="auth-success">{state.message}</div>

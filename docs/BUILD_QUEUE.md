@@ -8,6 +8,7 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 |---|------|--------|-------|
 | 0 | Invite a whole committee in one paste | Done | Commit bbcaa53 on main, deployed to production (dpl_EahQeiVDgaSy338xSfZcBAWT86i5). Still needs a live check: read-only on production, full paste test on dev. |
 | 1 | Finish and review the upline report | Next | Branch `wip/upline-report` (40d3883). Migration 0023 not applied anywhere. Adds the `docx` dependency. |
+| 1b | Sign in with Google | Waiting on Fig | Branch `google-signin`, built and dev-tested 2026-12-04 (out of queue order, on Fig's say-so). Needs Fig's two Google clicks on localhost, then his review and deploy. No schema change. See `docs/run-report-2026-12-04.md`. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
 | 4 | Projects as a second checklist parent (Slice 4 start) | Queued | CHECKLIST.md describes how. CONFIRM this is the next Slice 4 piece Fig wants. |
@@ -38,6 +39,27 @@ Done when: a screenshot on the preview URL shows /stats/report for one week with
 header (committee name, week ending), all 13 numbered lines with values, the definitions
 for lines 1, 3, 8, 9 and 13, a visible "definition missing" marker on the other 8, and
 the week arrows and Download .docx button. The .docx opens in Word and matches.
+```
+
+## 1b. Sign in with Google
+
+```
+Repo figriver/ot-committee, branch google-signin (off main at ce2c28b). Built 2026-12-04.
+
+Google sign-in sits beside the magic link on /login and ends at the SAME allowlist
+(a members row, matched case-insensitively) — enforced server-side in
+app/auth/callback/route.ts, with lib/oauth-allowlist.ts holding the lookup and the
+guarded delete of an orphan auth user.
+
+Remaining, and only Fig can do it (needs a real Google consent screen):
+1. DB_SCHEMA=dev, npm run dev, open http://localhost:3000/login.
+2. Click "Continue with Google" as michael@figriverconsulting.com.
+   Expect: straight to /board, SAME auth user id 40f5106e-1e75-4678-9a08-a71ed2c87f62,
+   identities ["email","google"], auth.users still 18, dev.members still 5.
+3. Click it again as a Google account on NEITHER allowlist (not in dev.members and
+   not in public.members). Expect: /login?error=not_invited, no new auth.users row,
+   no new members row.
+4. Then review the branch and deploy. Do not merge before that.
 ```
 
 ## 2. Paste in the 8 missing report definitions
@@ -105,3 +127,7 @@ DB_SCHEMA=dev for all testing; npm run typecheck and npm run build must pass. Pu
 Done when: a screenshot on the branch preview URL shows a new custom group created in
 Settings and that group appearing on the committee stats dashboard with its stats.
 ```
+
+## Waiting on others
+
+(nothing)
