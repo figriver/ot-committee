@@ -4,7 +4,7 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { requireAdmin } from '@/lib/auth';
 import { getServiceClient } from '@/lib/supabase/server';
-import { sendMagicLink } from '@/lib/magic-link';
+import { ensureAuthUser, sendMagicLink } from '@/lib/magic-link';
 
 export type InviteState = {
   ok: boolean;
@@ -198,6 +198,31 @@ export async function inviteMember(
     }
   }
 
+  /**
+   * Give every invited address its auth user NOW, before the mailer is
+   * involved, and link it to the members row.
+   *
+   * This used to happen only as a side effect of sending the magic link, so an
+   * address whose send failed (the shared mailer rate-limits easily — the code
+   * below is built around that) ended up on the allowlist with no auth user.
+   * Supabase runs with signups disabled, so such a member is refused outright
+   * at "Continue with Google": they never reach our allowlist check.
+   *
+   * `ensureAuthUser` sends nothing — it is admin createUser, not
+   * inviteUserByEmail. A failure here is per-address and non-fatal: the
+   * members row still stands, and it is the row that grants access
+   * (`lib/auth.ts` matches on email, not auth_uid).
+   */
+  const noAccount: string[] = [];
+  await inBatches(emails, 4, async (email) => {
+    try {
+      const authUid = await ensureAuthUser(email);
+      await svc.from('members').update({ auth_uid: authUid }).ilike('email', email);
+    } catch {
+      noAccount.push(email);
+    }
+  });
+
   // The allowlist row is what grants access; the magic link is a convenience.
   // If the (shared) mailer is rate-limited, keep the invite and say so — they
   // can still request a link from the login page.
@@ -221,6 +246,11 @@ export async function inviteMember(
         `${e} — already a member${sent.includes(e) ? ', link re-sent' : ', link not sent'}`,
     ),
     ...invalid.map((t) => `${t} — skipped, not a valid email address`),
+    // Rare, and worth naming: they are on the allowlist and the magic link
+    // still works, but Google sign-in will refuse them until this succeeds.
+    ...noAccount.map(
+      (e) => `${e} — no sign-in account could be created; Google sign-in won't work yet`,
+    ),
   ];
 
   const parts: string[] = [];
