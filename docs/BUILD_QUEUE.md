@@ -10,7 +10,8 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 | 1 | Finish and review the upline report | Next | Branch `wip/upline-report` (40d3883). Migration 0023 not applied anywhere. Adds the `docx` dependency. |
 | 1b | Sign in with Google | Done | Fig's two live sign-ins both behaved correctly. His Google identity linked to his SAME auth user; nothing was created for the uninvited account. Baseline comparison in `docs/run-report-2026-12-04.md` (Run 05:48). |
 | 1c | Name the signups-disabled refusal | Done | **Live**: merged as fe1c62a, deployed `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`. Fig confirmed the both-cases wording stays. |
-| 1d | Create the auth user when a member is invited | Waiting on Fig | Code on branch `invite-creates-auth-user` (3952fb3), **not merged, not deployed**. Backfill rehearsed on dev and rolled back; `public` untouched. Fig gives the go — see below. |
+| 1d | Create the auth user when a member is invited | Done | Backfill applied to production (13 accounts, nobody emailed), merged as d31cc40, deployed `dpl_8itREykmDnhSKDGKv9fy8sM4G72y`. Members with no account: 14 → 1. |
+| 1e | The one unusable member address | Waiting on Fig | Member `351be482-6d80-4701-af71-c93558752b11` has an address with no dot in the domain, so it was skipped. Fig is sending the real one; correct it in Settings > Members, then re-run the backfill dry run for that one row. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
 | 4 | Projects as a second checklist parent (Slice 4 start) | Queued | CHECKLIST.md describes how. CONFIRM this is the next Slice 4 piece Fig wants. |
@@ -103,47 +104,47 @@ Worth a re-test: the same uninvited Google account now gets the new message.
 
 ## 1d. Create the auth user when a member is invited
 
-**Built and rehearsed. Waiting on Fig's go for production.** Branch
-`invite-creates-auth-user` (`3952fb3`) — not merged, not deployed. Full detail
-in `docs/run-report-2026-12-04.md` (Run 06:04).
+**Done 2026-12-04.** Fig approved; the backfill ran on production, the branch
+merged as `d31cc40` and deployed `dpl_8itREykmDnhSKDGKv9fy8sM4G72y`. Full
+detail in `docs/run-report-2026-12-04.md` (Run 06:22).
 
-What it does: `ensureAuthUser()` split out of `sendMagicLink`, called up front
+What shipped: `ensureAuthUser()` split out of `sendMagicLink`, called up front
 by the invite so an address gets its account even when the mailer fails, plus
-`scripts/backfill-auth-users.mjs` for the members who already have none. Sends
-nothing (admin `createUser`, not `inviteUserByEmail`). Sets `auth_uid` only —
-**not** `status`, because these people have not signed in.
+`scripts/backfill-auth-users.mjs`. Sends nothing (admin `createUser`, not
+`inviteUserByEmail`). Sets `auth_uid` only — **not** `status`, because these
+people have not signed in.
 
-Rehearsed on `dev`: created, linked, proved a later sign-in reuses the SAME
-user id, rolled back, dev restored. `public` untouched; every table verified
-byte-identical to the pre-run dump.
+Result on production: **13 accounts created, nobody emailed.** `auth.users`
+18 → 31, `public.members` still 29 rows with no role or status touched on any
+row, all 13 linked. **Members with no account: 14 → 1.**
 
-**Three things only Fig can do:**
-
-1. **Go/no-go on the production backfill — 13 members**, not 14:
-
-   ```bash
-   cd ~/ot-committee && git checkout invite-creates-auth-user
-   node scripts/backfill-auth-users.mjs --schema public            # dry run
-   node scripts/backfill-auth-users.mjs --schema public --apply \
-        --ledger ~/backups/ot-committee/backfill-ledger-public-$(date -u +%Y%m%dT%H%MZ).json
-   ```
-
-   Expected: `auth.users` 18 → 31, `public.members` still 29 rows, nothing
-   emailed. Rollback: `--rollback <ledger> --apply`, behind snapshot
-   `2026-12-04T05:29:34.893Z` and
-   `~/backups/ot-committee/pre-backfill-2026-12-04T0604Z.json`.
-
-2. **The malformed address on member `351be482-6d80-4701-af71-c93558752b11`.**
-   13 characters, one `@`, no dot in the domain — not a usable address, so it is
-   skipped. Only Fig has the real one. (The magic link can't reach them either;
-   the backfill just surfaced it.)
-
-3. **Merge and deploy the branch** — held until the backfill is approved too,
-   per his instruction.
+- Ledger / data rollback:
+  `~/backups/ot-committee/backfill-ledger-public-20261204T0623Z.json`
+  → `node scripts/backfill-auth-users.mjs --rollback <that> --apply`
+- Pre-apply dump: `~/backups/ot-committee/pre-apply-2026-12-04T0622Z.json`
+- Snapshot: `2026-12-04T05:29:34.893Z` · Deploy rollback:
+  `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`
 
 Separate, needs nothing: **4 members have an auth user but a null `auth_uid`.**
 They have an account and have never completed a sign-in; `auth_uid` fills in by
 itself when they do. Google already works for them.
+
+## 1e. The one unusable member address
+
+Member `351be482-6d80-4701-af71-c93558752b11` was skipped by the backfill: its
+address is 13 characters, one `@`, and **no dot in the domain** — no TLD, so it
+is not a usable email. It dates from the original import (2026-07-20).
+
+**That member has no way in at all today** — not Google, not the magic link.
+
+Fig is sending the correct address. Then: correct it in Settings > Members, and
+re-run the dry run — it will show that one row, and applies the same way.
+
+```bash
+node scripts/backfill-auth-users.mjs --schema public          # expect 1 to create
+node scripts/backfill-auth-users.mjs --schema public --apply \
+     --ledger ~/backups/ot-committee/backfill-ledger-public-$(date -u +%Y%m%dT%H%MZ).json
+```
 
 ## 2. Paste in the 8 missing report definitions
 

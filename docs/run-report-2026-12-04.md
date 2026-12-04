@@ -708,3 +708,174 @@ signed in meanwhile is left alone. Behind that: the snapshot and the logical dum
   it — reported, not invented mid-run.
 - `npm run typecheck` and `npm run build` pass on the branch. `npm run lint`
   remains unusable (deprecated `next lint` prompts interactively).
+
+---
+
+## Run 06:22 UTC — backfill applied to production, branch merged and deployed
+
+Fig approved all three. The backfill ran on `public`, the branch merged, and
+production is deployed. **13 auth users created, nobody emailed, no member row
+created, deleted or re-statused.**
+
+Live: **`dpl_8itREykmDnhSKDGKv9fy8sM4G72y`** (`d31cc40`).
+Rollback (deploy): `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7` (`fe1c62a`).
+Rollback (data): the ledger, below.
+
+### 1. Before the write
+
+- No drift since the 06:04 dump — all four tables byte-identical, so the
+  approved plan still described reality.
+- **Fresh pre-apply dump:**
+  `/home/claude-hal/backups/ot-committee/pre-apply-2026-12-04T0622Z.json`
+  (auth user ids, identities, member links; **ids only, no emails or names**).
+- Behind it: Supabase snapshot `2026-12-04T05:29:34.893Z`, COMPLETED, physical.
+- **Dry run first.** Same 13 member ids, same fingerprints, same single skip as
+  the list Fig approved — nothing had changed underneath.
+
+### 2. The apply
+
+```
+Schema: public   Mode: APPLY   Members: 29   Already have one: 15
+To create: 13    Skipped: 1
+
+SKIP     member 351be482-…   not a well-formed email address
+CREATED  member 03b12abd-…   auth_user 135f7e71-17ea-4157-b400-7ed59fe19667
+CREATED  member 1da4bca8-…   auth_user 14f04e42-8b93-428f-8092-9587543987c4
+CREATED  member 460ff2ac-…   auth_user 0955bb34-0854-4d7b-8fa3-6be781360374
+CREATED  member 5ec175f8-…   auth_user f305eb3d-4815-4118-8174-fc10fc482391
+CREATED  member 6ea53b2b-…   auth_user 0cfd5327-69fc-4fa0-ac4d-c20bfc982dcb
+CREATED  member 8a110526-…   auth_user a0901c2b-4606-4c99-8ee7-babdba630a64
+CREATED  member ac0edcc1-…   auth_user 72216995-d560-4d76-9bbc-75cc89f0af57
+CREATED  member b4eea097-…   auth_user 4e340a7c-a06b-481b-b79a-dd6c0519de49
+CREATED  member cdbfa64f-…   auth_user e12c3858-4a69-417d-942d-b18ed17f254c
+CREATED  member dd828b23-…   auth_user 70f7d9a4-aa7d-4f74-97bd-6705479b90c1
+CREATED  member dfce8019-…   auth_user d4a606c3-2354-4e28-b6c5-b6c195e72a3a
+CREATED  member e622d476-…   auth_user fd962d31-52c1-4b1c-ad49-2b42697bef95
+CREATED  member f01cc135-…   auth_user 8e222b46-0f61-458d-a38a-76c05ea5cc69
+```
+
+No failures. **Ledger (the rollback input):**
+`/home/claude-hal/backups/ot-committee/backfill-ledger-public-20261204T0623Z.json`
+
+### 3. Verified against the pre-apply dump — exactly 13 changed, nothing else
+
+```
+auth.users  18 -> 31
+  added                            : 13   exactly the ledger's 13: True
+  removed                          : 0
+public.members 29 -> 29            same id set: True
+  rows changed                     : 13   exactly the ledger's 13: True
+  role/status touched on ANY row   : 0
+  all 13 linked to their new user  : True
+identities  19 -> 32
+  added                            : 13   all provider=email: True
+                                          all on the 13 new users: True
+dev.members untouched              : True
+```
+
+**Nobody was emailed.** GoTrue stamps a column whenever it sends mail, and on
+all 13 new users every one of them is null:
+
+```json
+{"n": 13, "confirmed": 13, "confirmation_mail_sent": 0, "recovery_mail_sent": 0,
+ "invite_mail_sent": 0, "email_change_mail_sent": 0, "has_signed_in": 0,
+ "provider_email": 13}
+```
+
+(The Supabase analytics pipeline had not yet ingested the 06:20–06:35 window
+when checked, so the log query came back empty. An empty window proves nothing
+either way, and is **not** what the claim above rests on — the row state is.)
+
+Members with no account: **14 → 1**, and that one is the malformed address.
+`auth_uid` still null on 5 rows: that same member, plus the 4 who have an
+account and have simply never signed in.
+
+### 4. Merged and deployed
+
+```
+git merge --no-ff invite-creates-auth-user   -> d31cc40
+git status --porcelain                       -> (empty)
+git diff --quiet origin/main                 -> identical
+vercel deploy --prod --yes                   -> dpl_8itREykmDnhSKDGKv9fy8sM4G72y READY
+```
+
+Deploy made by hand from a verified-clean checkout, as this project requires
+(a push to `main` deploys nothing — there is no Git link).
+
+### 5. Live checks on https://ot-committee.vercel.app
+
+| Check | Result |
+|---|---|
+| `/login` | 200 |
+| `/board` with no session | 307 → `/login?redirect=%2Fboard` |
+| `/settings/members` with no session | 307 → `/login?redirect=…` |
+| callback `error_code=signup_disabled` | → `/login?error=no_account` |
+| callback cancelled / bogus code | → `/login?error=google_failed` |
+
+**Magic link still works end to end on production** (token minted with the
+admin API — no email sent to anyone):
+
+```
+token minted: true | email sent: no
+POST /auth/verify     -> 303 https://ot-committee.vercel.app/board
+session cookie        : set
+GET /board (cookie)   -> 200, board rendered, 87,197 bytes
+GET /board (no cookie)-> 307 /login?redirect=%2Fboard
+```
+
+**The one path the backfill could not exercise, tested separately.**
+`ensureAuthUser` has a second branch for an address that already has an
+account, and it depends on matching GoTrue's error text. If that regex missed,
+every invite of an existing member would throw. Checked against live, creating
+nothing:
+
+```
+createUser on an EXISTING address
+  error message : "A user with this email address has already been registered"
+  matches /already.*(registered|exists)/i : true
+  lookup fallback found id : 40f5106e-…   (correct)
+  auth.users total          : 31          (unchanged — nothing created)
+```
+
+### Proof
+
+- ![Live login after the backfill](screens/2026-12-04-prod-login-after-backfill.png) — `docs/screens/2026-12-04-prod-login-after-backfill.png`
+
+**The members screen is deliberately not screenshotted.** It lists all 29
+members' real email addresses, and this repo's rules keep members' contact
+details out of the repo. The verification in section 3 is the proof instead,
+and it is stronger than a picture of a list would be.
+
+### Rollback, if it is ever needed
+
+```bash
+node scripts/backfill-auth-users.mjs \
+  --rollback ~/backups/ot-committee/backfill-ledger-public-20261204T0623Z.json --apply
+```
+
+Deletes exactly those 13 auth user ids and nulls `auth_uid` only where it still
+points at the user the script made, so a member who signs in meanwhile is left
+alone. Behind that: the pre-apply dump and the Supabase snapshot. The deploy
+rolls back separately to `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`.
+
+### Still open
+
+1. **The malformed address on member `351be482-…`** — Fig is sending it. Once
+   it is corrected in Settings > Members, re-run the dry run; it will show that
+   one member and can be applied the same way. Until then that member has no
+   way in at all: not Google, not the magic link.
+2. **Nothing else.** The 13 can now use either sign-in method. Their first
+   Google click lands on the board, because their account is in exactly the
+   state Fig's was when Google linked onto it this morning.
+
+### Housekeeping
+
+- The invite flow now creates the account up front, so this backfill should be
+  a one-off; a future invite cannot land in the same state unless the admin API
+  itself fails, which the per-address report now names.
+- `status` was not touched: those 13 remain `invited` until they actually sign
+  in, so the members screen still distinguishes who has come on board.
+- Still no in-app help system in this repo; the members/invite screen changed
+  behaviour and has no article to update. Reported, not invented mid-run.
+- `npm run lint` remains unusable (deprecated `next lint` prompts
+  interactively). `typecheck` and `build` pass.
