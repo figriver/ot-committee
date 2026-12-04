@@ -8,7 +8,7 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 |---|------|--------|-------|
 | 0 | Invite a whole committee in one paste | Done | Commit bbcaa53 on main, deployed to production (dpl_EahQeiVDgaSy338xSfZcBAWT86i5). Still needs a live check: read-only on production, full paste test on dev. |
 | 1 | Finish and review the upline report | Next | Branch `wip/upline-report` (40d3883). Migration 0023 not applied anywhere. Adds the `docx` dependency. |
-| 1b | Sign in with Google | Waiting on Fig | Branch `google-signin`, built and dev-tested 2026-12-04 (out of queue order, on Fig's say-so). Needs Fig's two Google clicks on localhost, then his review and deploy. No schema change. See `docs/run-report-2026-12-04.md`. |
+| 1b | Sign in with Google | Waiting on Fig | **Live in production**: merged as 2b83bd8, deployed `dpl_G6ubakkVBLWdmtebTp85dLnzVQkL` (2026-12-04). Magic link and the Google redirect verified on the live site. Left: Fig's two Google sign-ins on https://ot-committee.vercel.app, then compare to the baseline in `docs/run-report-2026-12-04.md`. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
 | 4 | Projects as a second checklist parent (Slice 4 start) | Queued | CHECKLIST.md describes how. CONFIRM this is the next Slice 4 piece Fig wants. |
@@ -51,15 +51,20 @@ Google sign-in sits beside the magic link on /login and ends at the SAME allowli
 app/auth/callback/route.ts, with lib/oauth-allowlist.ts holding the lookup and the
 guarded delete of an orphan auth user.
 
-Remaining, and only Fig can do it (needs a real Google consent screen):
-1. DB_SCHEMA=dev, npm run dev, open http://localhost:3000/login.
-2. Click "Continue with Google" as michael@figriverconsulting.com.
-   Expect: straight to /board, SAME auth user id 40f5106e-1e75-4678-9a08-a71ed2c87f62,
-   identities ["email","google"], auth.users still 18, dev.members still 5.
-3. Click it again as a Google account on NEITHER allowlist (not in dev.members and
-   not in public.members). Expect: /login?error=not_invited, no new auth.users row,
-   no new members row.
-4. Then review the branch and deploy. Do not merge before that.
+Merged as 2b83bd8 and LIVE in production (dpl_G6ubakkVBLWdmtebTp85dLnzVQkL,
+2026-12-04). Verified on the live site: magic link still works end to end, the
+Google button reaches accounts.google.com, the callback refuses a bogus code.
+
+Remaining, and only Fig can do it (needs a real Google consent screen), on
+https://ot-committee.vercel.app/login:
+1. Click "Continue with Google" as michael@figriverconsulting.com.
+   Expect: the board, SAME auth user id 40f5106e-1e75-4678-9a08-a71ed2c87f62,
+   identities ["email","google"], auth.users still 18, public.members still 29.
+2. Click it again as a Google account on NEITHER allowlist. Expect:
+   "This email hasn't been invited", no new auth.users row, no new members row.
+3. Say done, and the run compares both against the baseline in the run report.
+
+Rollback if either goes wrong: dpl_EahQeiVDgaSy338xSfZcBAWT86i5 (bbcaa53).
 ```
 
 ## 2. Paste in the 8 missing report definitions

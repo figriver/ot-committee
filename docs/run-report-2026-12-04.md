@@ -174,3 +174,153 @@ the dev server. Not from the live site: this branch is not deployed.
 - A broad `pkill -f next-server` in this run could have hit an unrelated
   `next-server (v16.3.6)` belonging to another project on this box. It survived,
   but the lesson stands: target the pid, not the name.
+
+---
+
+## Run 05:24 UTC — merged and deployed to production
+
+Fig skipped the localhost Google clicks (he can't reach Hal's localhost from his
+Mac) and approved putting `google-signin` live. Done: merged, deployed, live
+checks green. **The two Google sign-ins themselves are still unverified** — they
+are now waiting on Fig against the live site.
+
+### 1. Backup
+
+- **Supabase daily snapshot: `2026-12-03T05:29:42.529Z`, status COMPLETED** —
+  about 24 h old at merge time. 7 daily snapshots retained
+  (2026-11-27 … 2026-12-03). PITR is **off**; WAL-G physical backups are on.
+- **No logical dump taken, and none needed:** `git diff --stat main...google-signin`
+  is code and docs only — no `supabase/migrations/` change, no data write, no
+  schema change.
+- **Rollback target recorded before merging:** `dpl_EahQeiVDgaSy338xSfZcBAWT86i5`
+  (bbcaa53), still `isRollbackCandidate: true`.
+
+### 2. One code change before merging
+
+`9db3a24` — the refusal cleanup can no longer decide the refusal. If
+`emailOnAnyAllowlist` or the delete throws, the callback still signs the person
+out and still shows "This email hasn't been invited", instead of 500ing and
+leaving them holding a session. Made because this path ships to production
+without a rehearsal. Typecheck and build green after it.
+
+### 3. Merge and deploy — and the premise that turned out to be wrong
+
+Merged `google-signin` into `main` as **`2b83bd8`** (`--no-ff`) and pushed.
+
+**A push to `main` deploys nothing.** The Vercel project has **no Git link**
+(`project.link` is `null`); nothing watches the repo. Waited 300 s after the push
+and no deployment was created — not even QUEUED. Past production deploys carry a
+`githubCommitSha` only because `vercel deploy` records the commit it was run
+from. This answers the standing CONFIRM in `CLAUDE.md`, which is now corrected.
+
+So the deploy was made by hand, following the README's own procedure, after
+confirming the working tree was byte-identical to `origin/main`:
+
+```
+git status --porcelain   -> (empty)
+git diff --quiet origin/main -> identical
+HEAD = origin/main = 2b83bd8
+vercel link --yes --project ot-committee   (creates .vercel, gitignored)
+vercel deploy --prod --yes                 -> 46s
+```
+
+**Newest READY production deployment is the merge commit:**
+
+| | |
+|---|---|
+| deployment | `dpl_G6ubakkVBLWdmtebTp85dLnzVQkL` |
+| state / target | `READY` / `production` |
+| commit | `2b83bd8` "Merge google-signin: Sign in with Google alongside the magic link" |
+| aliases | `ot-committee.vercel.app`, `ot-committee-michael-figueroas-projects-4b19bf3f.vercel.app` |
+| source | `cli` (not git) |
+
+No rollback was needed; steps 2-4 all passed.
+
+### 4. Live checks on https://ot-committee.vercel.app
+
+**Magic link still works, end to end, on production.** Token minted with the
+admin API (no email sent to anyone), using Fig's own address — whose
+`public.members` row already held exactly the values `/auth/verify` writes, so
+the write was a no-op, confirmed by reading the row either side:
+
+```
+public.members before: {"role":"admin","status":"active","auth_uid":"40f5106e-…"}
+generate_link http=200 | token minted: true | email sent: no
+POST /auth/verify     -> 303 https://ot-committee.vercel.app/board
+session cookie        : sb-aduhjzhvppkzjslzovwk-auth-token
+GET /board (cookie)   -> 200, board rendered, 87,197 bytes
+GET /board (no cookie)-> 307 /login?redirect=%2Fboard
+public.members after : {"role":"admin","status":"active","auth_uid":"40f5106e-…"}
+row unchanged by the test: true
+```
+
+**The Google button reaches Google from the live site.** Clicking it in Chromium
+against production lands on `accounts.google.com` ("Sign in - Google Accounts"),
+`response_type=code`, `scope=email profile`,
+`redirect_uri=https://aduhjzhvppkzjslzovwk.supabase.co/auth/v1/callback`, with the
+PKCE verifier stored on the production origin as
+`sb-aduhjzhvppkzjslzovwk-auth-token-code-verifier`. No console errors on
+`/login` or `/login?error=not_invited`.
+
+**The live callback still refuses junk:** `?code=bogus` and no-code both 307 to
+`/login?error=google_failed`.
+
+Screenshots, both from production:
+
+- ![Live login](screens/2026-12-04-prod-login-google.png) — `docs/screens/2026-12-04-prod-login-google.png`
+- ![Live not-invited](screens/2026-12-04-prod-login-not-invited.png) — `docs/screens/2026-12-04-prod-login-not-invited.png`
+
+### 5. Baseline, taken 2026-12-04 05:33 UTC
+
+```json
+{
+  "auth_users_total": 18,
+  "fig_auth_user_id": "40f5106e-1e75-4678-9a08-a71ed2c87f62",
+  "fig_identities": ["email"],
+  "fig_app_metadata_providers": ["email"],
+  "fig_last_sign_in_at": "2026-12-04T05:31:44.131573Z",
+  "public_members_total": 29,
+  "dev_members_total": 5,
+  "newest_auth_user_created_at": "2026-09-09T14:52:05.402295Z"
+}
+```
+
+(`fig_last_sign_in_at` is 05:31 because of the magic-link check above, not a
+Google sign-in.)
+
+### 6. Waiting on Fig — the two live sign-ins
+
+Still **not verified**: an invited member landing in their existing account via
+Google, and an uninvited Google account being refused with nothing left behind.
+Both need a human at Google's consent screen.
+
+On https://ot-committee.vercel.app/login:
+
+1. **Continue with Google as `michael@figriverconsulting.com`** → expect the board.
+2. **Continue with Google as an account on neither list** → expect
+   "This email hasn't been invited".
+
+Pass conditions, against the baseline above:
+
+| Check | Pass |
+|---|---|
+| Fig's auth user id | still `40f5106e-1e75-4678-9a08-a71ed2c87f62` |
+| Fig's identities | `["email","google"]` — a second identity on the SAME user |
+| `auth.users` total | 18 (no duplicate for Fig, nothing left over for the stranger) |
+| `public.members` | 29 |
+| `dev.members` | 5 |
+
+If instead `disable_signup: true` makes GoTrue refuse to link the Google identity
+to Fig's existing account, test 1 will fail at Google's side with a sign-up error
+rather than land on the board — that is the one behaviour this run could not
+rehearse, and it is why Fig's click is the test.
+
+### Housekeeping
+
+- `CLAUDE.md` corrected: the deploy line no longer says production comes from a
+  push to `main`, and the latest-deploy line now names `2b83bd8` /
+  `dpl_G6ubakkVBLWdmtebTp85dLnzVQkL` with bbcaa53 as the rollback target.
+- `.vercel/` was created by `vercel link`; it is gitignored and not committed.
+- Production env vars were listed but **not decrypted**; `DB_SCHEMA` is set on the
+  production target, value unread. Its effect was confirmed behaviourally instead:
+  the live board renders the real committee record.
