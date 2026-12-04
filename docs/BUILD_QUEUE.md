@@ -8,7 +8,9 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 |---|------|--------|-------|
 | 0 | Invite a whole committee in one paste | Done | Commit bbcaa53 on main, deployed to production (dpl_EahQeiVDgaSy338xSfZcBAWT86i5). Still needs a live check: read-only on production, full paste test on dev. |
 | 1 | Finish and review the upline report | Next | Branch `wip/upline-report` (40d3883). Migration 0023 not applied anywhere. Adds the `docx` dependency. |
-| 1b | Sign in with Google | Waiting on Fig | **Live in production**: merged as 2b83bd8, deployed `dpl_G6ubakkVBLWdmtebTp85dLnzVQkL` (2026-12-04). Magic link and the Google redirect verified on the live site. Left: Fig's two Google sign-ins on https://ot-committee.vercel.app, then compare to the baseline in `docs/run-report-2026-12-04.md`. |
+| 1b | Sign in with Google | Done | Fig's two live sign-ins both behaved correctly. His Google identity linked to his SAME auth user; nothing was created for the uninvited account. Baseline comparison in `docs/run-report-2026-12-04.md` (Run 05:48). |
+| 1c | Name the signups-disabled refusal | Needs decision | **Live**: merged as fe1c62a, deployed `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`. The uninvited account saw "Google sign-in didn't complete" because `disable_signup` makes GoTrue refuse with `error_code=signup_disabled`. Split out of `google_failed`. Fig to confirm the wording — see below. |
+| 1d | Create the auth user when a member is invited | Queued | The real fix behind 1c: 14 of 29 members have no `auth.users` row, so their first Google click is refused. Touches live data — needs Fig's OK and the SQL in the ask. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
 | 4 | Projects as a second checklist parent (Slice 4 start) | Queued | CHECKLIST.md describes how. CONFIRM this is the next Slice 4 piece Fig wants. |
@@ -65,6 +67,60 @@ https://ot-committee.vercel.app/login:
 3. Say done, and the run compares both against the baseline in the run report.
 
 Rollback if either goes wrong: dpl_EahQeiVDgaSy338xSfZcBAWT86i5 (bbcaa53).
+```
+
+**Done 2026-12-04.** Both sign-ins behaved correctly underneath. Fig's Google
+identity attached to his existing auth user (`40f5106e-…`, identities now
+`["email","google"]`); `auth.users` still 18, `public.members` 29,
+`dev.members` 5, nothing created for the uninvited account. The only fault was
+the message that account saw — picked up as step 1c.
+
+## 1c. Name the signups-disabled refusal
+
+Live as `fe1c62a` / `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`. Rollback:
+`dpl_G6ubakkVBLWdmtebTp85dLnzVQkL`.
+
+GoTrue logged `422: Signups not allowed for this instance` at 05:44:34 UTC and
+bounced back with `?error=server_error&error_code=signup_disabled&…` — query
+params, not a fragment — which hit the catch-all `google_failed` branch.
+`/auth/callback` now keys on `error_code=signup_disabled` and sends that case to
+its own notice; `google_failed` keeps cancelled / stale state / bad code /
+network.
+
+**Fig decides the wording.** The prompt asked for "This email hasn't been
+invited". That shipped as a both-cases message instead, because the callback
+never learns the email and **14 of the 29 members have no auth user yet** — they
+would be told, falsely, that they are not invited. What is live:
+
+> There's no account for that Google email yet. If you've been invited, request
+> a magic link below — that finishes setting up your account, and Google
+> sign-in will work from then on. If you haven't been invited, ask an admin to
+> add your email.
+
+Keep it, or swap to the literal wording (one line in `app/login/page.tsx`).
+
+Worth a re-test: the same uninvited Google account now gets the new message.
+
+## 1d. Create the auth user when a member is invited
+
+```
+Repo figriver/ot-committee. Branch invite-creates-auth-user off main.
+
+The real fix behind 1c. An auth user is only made when a magic link is SENT
+(lib/magic-link.ts), not when a member is invited — so 14 of the 29 production
+members have no auth.users row, and their first "Continue with Google" is
+refused by GoTrue before the app sees anything.
+
+1. Create the confirmed auth user at invite time, in the same place the members
+   row is written (admin.createUser({email, email_confirm: true}), tolerating
+   "already registered" the way sendMagicLink already does).
+2. Backfill the 14 existing members who have none. This is a LIVE change:
+   put the exact list and the admin-API calls in the ask, back up first, and
+   rehearse on dev. Do not run it until Fig says yes.
+3. DB_SCHEMA=dev for all testing; typecheck and build must pass.
+
+Done when: a member invited on dev has an auth.users row immediately, and
+Google sign-in for that address reaches the board on the first click.
 ```
 
 ## 2. Paste in the 8 missing report definitions

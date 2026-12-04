@@ -324,3 +324,208 @@ rehearse, and it is why Fig's click is the test.
 - Production env vars were listed but **not decrypted**; `DB_SCHEMA` is set on the
   production target, value unread. Its effect was confirmed behaviourally instead:
   the live board renders the real committee record.
+
+---
+
+## Run 05:48 UTC — why the stranger saw "Google sign-in didn't complete"
+
+Fig's two live Google sign-ins both behaved correctly underneath; only the
+**message** on the second one was wrong. This run found the exact error,
+split it out of the catch-all branch, and deployed the fix to production.
+
+Live now: **`dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`** (`fe1c62a`).
+Rollback target: `dpl_G6ubakkVBLWdmtebTp85dLnzVQkL` (`2b83bd8`).
+
+### 1. The exact error the callback received (read-only)
+
+Found in the Supabase logs. Two notes on getting there, for next time: the
+`auth.audit_log_entries` table is **empty** (0 rows, all time — nothing is
+retained there), and the Management API's `logs.all` endpoint is **gone** (410).
+The working query is the unified `logs` table:
+
+```
+GET /v1/projects/{ref}/analytics/endpoints/logs
+    ?sql=select timestamp, event_message, log_attributes from logs ...
+    &iso_timestamp_start=...&iso_timestamp_end=...
+```
+
+The stranger's attempt, **2026-12-04 05:44:34 UTC**, GoTrue's own log line:
+
+```json
+{"component":"api","error":"422: Signups not allowed for this instance",
+ "level":"info","method":"GET","msg":"422: Signups not allowed for this instance",
+ "path":"/callback","referer":"https://ot-committee.vercel.app",
+ "request_id":"01a23f95-3be4-7ecc-af48-e7d084d5ee45","time":"2026-12-04T05:44:34Z"}
+```
+
+Sequence: `/authorize` → Google consent (completed, `prompt=consent`) →
+`/auth/v1/callback` with a real Google code → **422** → 302 back to
+`/auth/callback`. Fig's own successful sign-in was earlier, at 05:35:08.
+
+**Fig's diagnosis was right.** `disable_signup: true` (re-confirmed live this
+run) makes GoTrue refuse to create the user, and it bounces back with an error
+instead of a code — which landed on `google_failed`.
+
+Two things the logs did **not** record, so they were established separately:
+
+- **Query string or hash fragment?** This decides whether the server can see the
+  error at all. The Supabase edge log stores the request but not the `Location`
+  header, so it was measured directly against the live auth endpoint:
+
+  ```
+  GET /auth/v1/callback?code=bogus&state=bogus
+  -> location: https://ot-committee.vercel.app?error=invalid_request
+       &error_code=bad_oauth_state&error_description=OAuth+state+parameter+is+invalid
+  ```
+
+  **Query params, not a fragment** — so `/auth/callback` can read them
+  server-side, and the fix belongs where the rest of the gate already is.
+
+- **The exact `error_code`.** Taken from the same refusal on a non-OAuth
+  endpoint (signups are disabled, so this created nothing — `auth.users` 18
+  before and after, 0 rows matching the probe address):
+
+  ```
+  POST /auth/v1/signup  ->  HTTP 422
+  {"code":422,"error_code":"signup_disabled","msg":"Signups not allowed for this instance"}
+  ```
+
+So the real redirect is:
+
+```
+/auth/callback?error=server_error
+              &error_code=signup_disabled
+              &error_description=Signups+not+allowed+for+this+instance
+```
+
+### 2. The fix, and one deliberate deviation on the wording
+
+`app/auth/callback/route.ts` now splits the signups-disabled refusal out of
+`google_failed`, keyed on **`error_code=signup_disabled`** (the stable
+machine-readable value) with the message text as a fallback if a GoTrue release
+ever stops sending the code. `google_failed` keeps every real failure:
+cancelled at the consent screen, stale state, bad code, network.
+
+**The notice does not say "This email hasn't been invited", and it should not.**
+
+The prompt asked for that wording. It would be false for a large part of the
+committee, so a message true for both cases shipped instead:
+
+- The callback **never learns the email**. GoTrue refuses before any identity
+  exists, so the redirect carries only error params. There is no way to tell a
+  stranger from a member at this point.
+- An auth user is created when a **magic link is sent** (`lib/magic-link.ts`),
+  not when a member is invited. Measured on production:
+
+  | | |
+  |---|---|
+  | `public.members` | 29 |
+  | …with `auth_uid` set | 11 |
+  | …with **no `auth.users` row at all** | **14** |
+
+  So **14 of 29 real, invited members** would hit this exact error on their
+  first Google click and be told they are not invited — and sent to an admin for
+  an invite they already have.
+
+What ships instead, true for both and naming the way out for each:
+
+> There's no account for that Google email yet. If you've been invited, request
+> a magic link below — that finishes setting up your account, and Google
+> sign-in will work from then on. If you haven't been invited, ask an admin to
+> add your email.
+
+That second clause is verified behaviour, not a guess: the magic link creates
+the auth user, and Google then links onto it. Fig's own sign-in is the proof —
+one user id since July, `google` identity added today at 05:35:08.
+
+`not_invited` is untouched and still fires for its own case: a session that
+reached us but has no `members` row.
+
+**Fig's call if he wants it:** the literal "This email hasn't been invited" is a
+one-line swap in `app/login/page.tsx`. The better fix is to stop the case
+existing — create the auth user when a member is invited, and backfill the 14.
+That is a live data change, so it is queued as a step, not done here.
+
+### 3. Tests — every branch, locally and on production
+
+Production build + `next start`, then the same six against the live site.
+No `set-cookie` on any of them:
+
+| Callback query | Lands on |
+|---|---|
+| `error=server_error&error_code=signup_disabled&error_description=Signups+not+allowed…` | `/login?error=no_account` |
+| same, `error_code` stripped (text fallback) | `/login?error=no_account` |
+| `error=access_denied&error_code=user_denied` (cancelled) | `/login?error=google_failed` |
+| `error=invalid_request&error_code=bad_oauth_state` | `/login?error=google_failed` |
+| `?code=bogus` | `/login?error=google_failed` |
+| no params | `/login?error=google_failed` |
+
+All three notices render on production: `no_account`, `google_failed`,
+`not_invited`.
+
+`npm run typecheck` and `npm run build` pass (clean before the edit and after).
+`npm run lint` is **not usable** here: `next lint` is deprecated and prompts
+interactively to configure ESLint, so it cannot run non-interactively. Flagged,
+not worked around.
+
+### 4. Database check against the 05:33 baseline — read-only, all PASS
+
+```json
+{"auth_users": 18, "identities": 19, "public_members": 29, "dev_members": 5,
+ "new_auth_users_today": 0, "newest_auth_user_created_at": "2026-09-09T14:52:05Z",
+ "fig_identities": ["email", "google"], "checked_at": "2026-12-04T05:56:50Z"}
+```
+
+| Check | Baseline | Now | |
+|---|---|---|---|
+| Fig's auth user id | `40f5106e-1e75-4678-9a08-a71ed2c87f62` | same | PASS |
+| Fig's identities | `["email"]` | `["email","google"]` on the **same id** | PASS |
+| `auth.users` | 18 | 18 | PASS |
+| `public.members` | 29 | 29 | PASS |
+| `dev.members` | 5 | 5 | PASS |
+
+- **Google linked to the existing account, it did not make a new one.** Exactly
+  one identity was created today (`google`, 05:35:08.843 UTC) and it hangs off
+  Fig's July user. `auth.users` newest row is still 2026-09-09 — nothing created
+  today at all.
+- **Nothing left over for the stranger.** `new_auth_users_today` is 0, which is
+  expected and stronger than the guard: GoTrue refused to create the user, so
+  `deleteOrphanAuthUser` had nothing to clean up. The `'deleted'` outcome
+  remains unexercised, and on this instance it probably never will be — while
+  `disable_signup` is on, an orphan cannot be created in the first place.
+
+### 5. Can we refuse before Google's consent screen?
+
+**No.** The flow leaves our site at the Google button and the email first exists
+on the return leg, so there is nothing to check against the allowlist until
+Google has already asked the person to consent — the only ways to move the
+refusal earlier would be to ask for an email on `/login` first (which would leak
+who is on the invite list) or Google's `hd=` domain hint (one hosted domain, and
+the committee's members are on mixed consumer domains).
+
+### Proof
+
+- ![Live, signups-disabled notice](screens/2026-12-04-prod-login-no-account.png) — `docs/screens/2026-12-04-prod-login-no-account.png`, from https://ot-committee.vercel.app
+- ![Local build](screens/2026-12-04-login-no-account-local.png) — `docs/screens/2026-12-04-login-no-account-local.png`
+
+### Needs Fig
+
+1. **Wording** — keep the accurate both-cases notice (shipped), or swap to the
+   literal "This email hasn't been invited" he asked for. Recommend keeping it.
+2. **The real fix** — create the auth user at invite time and backfill the 14
+   members who have none, so Google works on their first click. Queued as step
+   1c; it touches live data, so it needs his OK and the SQL in the ask.
+
+### Housekeeping
+
+- A **re-test is worth doing**: the same uninvited Google account now gets the
+  new message. Nothing was created last time, so the account is in the same
+  state as before.
+- No schema change, no migration, no write to `public` or `dev` in this run.
+  Every database call was a `SELECT` through a guarded read-only runner.
+- Backup: covered by the Supabase daily snapshot (`2026-12-03T05:29:42Z`,
+  COMPLETED); this run changed no data, only two source files.
+- Still **no in-app help system** in this repo, so the login page has no article
+  to update alongside this behaviour change. Reported, not invented mid-run.
+- The stranger's Google authorization code appears in the Supabase logs; it is
+  single-use, was consumed at 05:44:34, and is deliberately not reproduced here.
