@@ -140,6 +140,10 @@ is not a usable email. It dates from the original import (2026-07-20).
 Fig is sending the correct address. Then: correct it in Settings > Members, and
 re-run the dry run — it will show that one row, and applies the same way.
 
+A one-time reminder is scheduled for **2026-12-05 13:47 UTC** (routine
+`trig_01KnWSSnJzknBHaLJH1ohXyD`, at https://claude.ai/code/routines). It reads
+this file and stays quiet if 1e is marked done by then.
+
 ```bash
 node scripts/backfill-auth-users.mjs --schema public          # expect 1 to create
 node scripts/backfill-auth-users.mjs --schema public --apply \
