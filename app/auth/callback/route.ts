@@ -36,8 +36,37 @@ export async function GET(request: NextRequest) {
   const bounce = (error: string) =>
     NextResponse.redirect(`${origin}/login?error=${error}`);
 
-  // Google itself refused or the person hit "cancel" on the consent screen.
-  if (providerError) return bounce('google_failed');
+  /**
+   * Supabase Auth refused to CREATE a user, so the sign-in never produced a
+   * session for us to check against the allowlist.
+   *
+   * This instance runs with `disable_signup: true` — members are created by an
+   * admin (`lib/magic-link.ts` makes the auth user when a link is sent), never
+   * by signing in. So a Google account with no existing auth user is turned away
+   * by GoTrue itself, before this route sees an email.
+   *
+   * Observed on production 2026-12-04 05:44:34 UTC (GoTrue log:
+   * `422: Signups not allowed for this instance`). The error comes back as
+   * QUERY params, not a hash fragment, so it is visible here:
+   *
+   *   /auth/callback?error=server_error
+   *                 &error_code=signup_disabled
+   *                 &error_description=Signups+not+allowed+for+this+instance
+   *
+   * Keyed on `error_code`, the stable machine-readable value, with the message
+   * text as a fallback in case a GoTrue release stops sending the code.
+   */
+  const errorCode = searchParams.get('error_code') ?? '';
+  const errorDescription = searchParams.get('error_description') ?? '';
+  const signupRefused =
+    errorCode === 'signup_disabled' ||
+    /signups?\s+not\s+allowed/i.test(errorDescription);
+
+  // Everything else from the provider is a real failure: the person cancelled
+  // at the consent screen, Google errored, the state was stale.
+  if (providerError || errorCode) {
+    return bounce(signupRefused ? 'no_account' : 'google_failed');
+  }
   if (!code) return bounce('google_failed');
 
   // Cookies the auth client wants to set, applied to whichever response wins.
