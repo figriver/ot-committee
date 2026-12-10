@@ -271,14 +271,16 @@ export const MANUAL: ManualEntry[] = [
     summary: 'Every week that has minutes or wins, newest first.',
     tour: [
       {
+        find: ['.mt-head'],
+        title: 'Which weeks are here',
+        body: 'A week appears as soon as it has minutes or at least one win. A week with neither is not listed, because there would be nothing to read.',
+      },
+      // The second stop is the list, and on a quiet committee that is the empty
+      // line instead — a tour must never point at a row that is not there.
+      {
         find: ['.ml-list', '.mt-empty'],
         title: 'The archive',
-        body: 'One row per meeting week, newest at the top. Open one to read that week’s record.',
-      },
-      {
-        find: ['.ml-tags'],
-        title: 'What each week holds',
-        body: 'Each row says whether the minutes were written, how many wins were logged, and who last touched them.',
+        body: 'One row per meeting week, newest first, saying whether the minutes were written, how many wins were logged and who last touched them. Open one to read that week.',
       },
     ],
   },
