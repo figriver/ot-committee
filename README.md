@@ -62,6 +62,28 @@ drifts and stops being a valid rehearsal of production. The `dev` schema must al
 stay listed in Supabase → Settings → API → Exposed schemas (`public,graphql_public,dev`)
 or PostgREST returns `PGRST106` for it.
 
+### Two ways a migration covers both schemas
+
+Most of them are **schema-agnostic** (0019 onwards): unqualified table names, run
+once with `search_path = dev` and once with `search_path = public`. That is the
+default — write it that way unless you cannot.
+
+A few are **one file per schema**, named `..._dev.sql` and `..._public.sql`, and
+0024–0026 (the feedback kit) are the first. They exist because that SQL creates
+functions carrying `set search_path = ''` — deliberate hardening, so nothing a
+policy reads can be shadowed by the caller — and an empty `search_path` means
+every name inside them *must* be schema-qualified. There is no spelling of such a
+file that resolves to a different schema depending on how it is run.
+
+Those pairs are **generated, never hand-edited**, by
+`scripts/split-kit-migration.mjs`, so the two can never drift. It rewrites only
+an allowlist of object names and the schema literals in catalogue lookups, leaves
+the PUBLIC ROLE and `auth.*` alone, and **refuses** anything it does not
+recognise. Each generated file carries the command to regenerate it.
+
+Either way the rule is the same: **both schemas, `dev` first, `public` only after
+Fig has looked.**
+
 ## Deploy (Vercel)
 
 Set the same env vars in the Vercel project settings, then deploy. Keep

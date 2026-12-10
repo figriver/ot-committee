@@ -1,0 +1,43 @@
+{
+  "_comment": "Answers for fig-standards/kit/feedback/install.sh in ot-committee. Kept in the repo so the install is repeatable and the next person can see what was answered. Installed 2026-12-10 on branch feat/feedback-kit with --no-pictures.",
+
+  "componentsDir": "app/_feedback",
+  "_componentsDir": "The leading underscore keeps Next from turning the folder into a route.",
+
+  "routeMineDir": "app/feedback",
+  "routeAdminDir": "app/settings/feedback",
+  "routeMinePath": "/feedback",
+  "routeAdminPath": "/settings/feedback",
+  "_routes": "This app has no route group, so the folders and the URLs are the same. The owners' screens sit under /settings, which is already admin-only and server-enforced by requireAdmin().",
+
+  "migrationsDir": "supabase/migrations",
+  "migrationName": "feedback_from_inside_the_app",
+  "_migration": "install.sh numbers these one past the highest file on this branch (0022), so it writes 0023/0024. They are RENUMBERED BY HAND to 0024/0025 and split one file per schema — see the two notes below.",
+
+  "personExpr": "(select m.id from public.members m where lower(m.email) = lower(auth.jwt() ->> 'email') limit 1)",
+  "_personExpr": "A person here is a `members` row. It is matched BY EMAIL, case-insensitively, because that is exactly what lib/auth.ts getCurrentMember() does, and the kit requires the SQL and the adapter to agree. Not auth_uid: 4 production members have an auth user but a null auth_uid (it fills in on their first completed sign-in), and keying on it would silently refuse them. members_email_unique (0004) is a unique index on lower(email), so this returns at most one row.",
+
+  "orgExpr": "null::uuid",
+  "_orgExpr": "One committee, so the organisation test is off everywhere. The adapter returns null to match.",
+
+  "isOwnerExpr": "exists (select 1 from public.members m where lower(m.email) = lower(auth.jwt() ->> 'email') and m.role = 'admin')",
+  "_isOwnerExpr": "\"Owner\" in the kit means role = 'admin' here — the same word the app's own requireAdmin() gate uses.",
+
+  "personTable": "public.members",
+  "personIdCol": "id",
+  "personNameCol": "name",
+  "_personTable": "28 of 29 production members and 5 of 5 dev members have a non-blank name, so the owners' screen reads as names rather than blanks.",
+
+  "auditTrigger": "",
+  "_auditTrigger": "This app has no audit trigger, so the notes are not audited.",
+
+  "pictures": false,
+  "_pictures": "OFF for v1 here (--no-pictures). One Supabase Storage bucket would be SHARED by the dev and public schemas, which breaks the rule that nothing in a test touches production. Revisit when the bucket can be fenced per schema.",
+
+  "cssFile": "app/globals.css",
+  "darkMode": "data-theme",
+  "_darkMode": "Set pre-paint by the inline script in app/layout.tsx, persisted to localStorage, defaults to the OS (DESIGN.md).",
+
+  "supabaseServerImport": "@/lib/supabase/rls",
+  "_supabaseServerImport": "NOT lib/supabase/server (that is the service-role client, which walks straight past the policies). lib/supabase/rls.ts is a cookie-bound anon client pinned to DB_SCHEMA, so the kit's tables are enforced by RLS and identity comes from the session server-side. The rest of the app keeps its service-role client."
+}

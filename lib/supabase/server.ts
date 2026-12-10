@@ -1,5 +1,6 @@
 import 'server-only';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { getDbSchema } from './schema';
 
 /**
  * Service-role Supabase client. SERVER ONLY.
@@ -15,21 +16,12 @@ type AnySchemaClient = SupabaseClient<any, any, any>;
 let cached: AnySchemaClient | null = null;
 
 /**
- * Which Postgres schema holds the data.
- *
- *   public (default) = PRODUCTION — the real committee record. Never seed or
- *                      test against it.
- *   dev              = DEVELOPMENT — same table structure, throwaway data.
- *                      Seed and truncate freely.
- *
- * One Supabase project, two schemas (migration 0011). Vercel leaves DB_SCHEMA
- * unset, so production gets `public`; .env.local sets DB_SCHEMA=dev so local
- * runs and tests never touch real records. Auth is unaffected — auth.users is
- * shared by both (that client lives in ./ssr.ts).
+ * Which Postgres schema holds the data. Moved to ./schema.ts so the
+ * cookie-bound RLS client (./rls.ts) can read it without importing this module
+ * and the service-role key with it. Re-exported here so this file's API is
+ * unchanged.
  */
-export function getDbSchema(): string {
-  return process.env.DB_SCHEMA?.trim() || 'public';
-}
+export { getDbSchema } from './schema';
 
 export function getServiceClient(): AnySchemaClient {
   if (cached) return cached;

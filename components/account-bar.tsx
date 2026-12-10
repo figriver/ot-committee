@@ -1,5 +1,9 @@
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { FeedbackMount } from '@/app/_feedback/feedback-mount';
+// The kit's stylesheet is imported in app/layout.tsx, not here — the kit's own
+// four screens do not draw this bar, and importing it here left them unstyled.
+// The reason is written out in full at the top of that file.
 
 /**
  * Slim top nav shown above every signed-in page.
@@ -10,7 +14,20 @@ import { ThemeToggle } from '@/components/theme-toggle';
  *
  * Settings is admin-only here AND server-enforced on the routes (requireAdmin),
  * so hiding it in nav is just cosmetic. Pure server component (sign-out is a form
- * POST to the /auth/signout route handler) — no client JS.
+ * POST to the /auth/signout route handler) — the only client JS it pulls in is
+ * the theme toggle and the feedback bubble, both of which have to be.
+ *
+ * THIS IS WHERE THE FEEDBACK BUBBLE IS MOUNTED, and it is here rather than in a
+ * layout because this app has no signed-in layout to put it in: app/layout.tsx
+ * is the root and wraps /login and /auth too. What every signed-in page DOES
+ * have is this bar — each one renders it after its own requireMember() or
+ * requireAdmin() gate (and /board and /hatting render it from their layouts).
+ * So "the account bar is on screen" is this app's way of saying "somebody is
+ * signed in", which is exactly what the kit asks the mount to sit behind.
+ *
+ * Adding a signed-in page means rendering this bar, and the bubble arrives with
+ * it. A new page that forgets it has no bubble AND no nav, which is the kind of
+ * mistake that shows up immediately.
  */
 export function AccountBar({
   email,
@@ -53,6 +70,14 @@ export function AccountBar({
             Settings
           </Link>
         )}
+        {/* "My feedback" is for EVERYBODY, not just admins: a note that goes in
+            and cannot be read back is the dead end the kit exists to stop. The
+            admins' list is not here — it lives under Settings, beside the other
+            admin screens. "Org" is dropped on a phone the same way Org Board
+            does it, so the row still fits 375px. */}
+        <Link href="/feedback" className="acct-link">
+          <span className="acct-wide">My </span>Feedback
+        </Link>
       </nav>
       <span className="acct-spacer" />
       <span className="acct-email" title={email}>
@@ -69,6 +94,7 @@ export function AccountBar({
           Sign out
         </button>
       </form>
+      <FeedbackMount />
     </div>
   );
 }
