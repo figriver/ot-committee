@@ -1366,7 +1366,14 @@ a {
   height: 30px;
   padding: 0;
   background: transparent;
-  color: var(--muted);
+  /* --text, not --muted. The icon is a THIN OUTLINE: 1.8 stroke units on a 24
+     viewBox is about 1.2px once drawn, and in --muted grey inside a bordered
+     box that reads as an EMPTY BOX at normal size — which is exactly how it was
+     reported on 2026-12-10. It is not missing and it never was: at 8x the moon
+     is perfectly clear, and the SVG is present and 16x16 in the DOM on every
+     page, Feedback and Org Board alike. It was a legibility problem, app-wide,
+     and the account bar is where it is fixed. */
+  color: var(--text);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
   cursor: pointer;
@@ -1378,8 +1385,10 @@ a {
   background: var(--surface-sunken);
 }
 .theme-ico {
-  width: 16px;
-  height: 16px;
+  /* 18, not 16: a thin outline needs the extra two pixels more than a solid
+     glyph would. Still inside the 30px box with room to spare. */
+  width: 18px;
+  height: 18px;
   display: block;
 }
 
@@ -7847,6 +7856,29 @@ textarea.invite-input {
   background: none;
   border: 0;
   cursor: pointer;
+}
+
+/* ---- The page shell for the feedback kit's four screens -------------------
+   The kit's own `.fk-page` sets a flex column and a gap and nothing else — no
+   max-width, no padding — because the kit cannot know what a page looks like in
+   the app it lands in. Here that left every one of its screens flush against
+   the left edge of the window, unlike every other page in this app. Reported by
+   Fig on 2026-12-10 against the dark admin screenshot.
+
+   So this is the same shell the rest of the app uses, written the same way:
+   max-width, centred, with the app's own padding — compare .set-wrap (720),
+   .wins-wrap (900) and .ev-wrap (1080) above.
+
+   1080, matching .ev-wrap rather than Settings' own .set-wrap (720), because
+   these are dense LIST screens and not forms: the owners' screen carries a row
+   of nine status filters and the action-items screen puts a status dropdown, a
+   "handled another way" box and a button on one line. At 720 both wrap into a
+   muddle. .ev-wrap, the events calendar, is the existing precedent for a wide
+   list, so this is an existing width rather than a new number. */
+.fb-wrap {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 22px 18px 60px;
 }
 
 /* ---- Feedback kit colours (fig-standards/kit/feedback) --------------------

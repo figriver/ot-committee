@@ -21,13 +21,19 @@ import { AccountBar } from '@/components/account-bar';
  * own owner check still decides, inside, whether an admin screen shows its list
  * or its "this one is for whoever runs the place" sentence. Member vs admin is
  * the kit's to answer — signed in at all is this app's.
+ *
+ * AND THE PAGE SHELL. The kit's `.fk-page` has no max-width and no padding —
+ * it cannot, not knowing what a page looks like here — so without `.fb-wrap`
+ * its screens sat flush against the left edge of the window while every other
+ * page in the app was inset. `.fb-wrap` is defined in app/globals.css beside
+ * .set-wrap / .wins-wrap / .ev-wrap, and the note there says why it is 1080.
  */
 export async function FeedbackChrome({ children }: { children: React.ReactNode }) {
   const member = await requireMember();
   return (
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
-      {children}
+      <div className="fb-wrap">{children}</div>
     </>
   );
 }

@@ -180,10 +180,23 @@ export function FeedbackBubble({
         </label>
 
         {/* The one line that does the only job a screen can do here. It cannot
-            stop anybody typing a client's email; it can make sure nobody can
-            say they were never told. */}
+            stop anybody typing somebody's email; it can make sure nobody can
+            say they were never told.
+
+            REWORDED FOR THIS APP (Fig, 2026-12-10). The kit says "client phone
+            numbers or emails", which is right in the Client Delivery Tracker it
+            came from. THIS APP HAS NO CLIENTS — it has members of the CC
+            Nashville OT Committee — so a warning about clients is a warning
+            about nobody, and the one person it needs to stop is the one about
+            to type a fellow member's mobile number into the box. The kit's own
+            README is clear that this sentence is the whole of the defence, so
+            it has to name the people it is actually defending.
+
+            The second of the two kit lines this app changes; the other is in
+            feedback-mount.tsx. Both are recorded in
+            docs/run-report-2026-12-10.md. */}
         <p className="fk-note">
-          <strong>Please don&rsquo;t include client phone numbers or emails.</strong>
+          <strong>Please don&rsquo;t include anyone&rsquo;s phone number or email.</strong>
           {withPictures ? (
             <>
               {' '}
