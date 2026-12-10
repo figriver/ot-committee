@@ -12,8 +12,8 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 | 1c | Name the signups-disabled refusal | Done | **Live**: merged as fe1c62a, deployed `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`. Fig confirmed the both-cases wording stays. |
 | 1d | Create the auth user when a member is invited | Done | Backfill applied to production (13 accounts, nobody emailed), merged as d31cc40, deployed `dpl_8itREykmDnhSKDGKv9fy8sM4G72y`. Members with no account: 14 → 1. |
 | 1e | The one unusable member address | Waiting on Fig | Member `351be482-6d80-4701-af71-c93558752b11` has an address with no dot in the domain, so it was skipped. Fig is sending the real one; correct it in Settings > Members, then re-run the backfill dry run for that one row. |
-| 1f | **The shared feedback bubble (UX standards, step 1)** | **Needs decision** | Branch `feat/feedback-kit`. fig-standards `kit/feedback` v2, `--no-pictures`. Applied to **`dev` only** (0024/0025/0026, one file per schema); `public` untouched, nothing merged, nothing deployed. All of CHECKS.md worked through — A1–A4 pass, 17 v2 constraint checks pass, 15 thread checks pass. **Found and fixed a kit v2 defect that made the bubble unable to send under RLS** (0026). Fig to OK going live: `docs/run-report-2026-12-10.md`. |
-| 1g | Tighten RLS on the app's own tables | Queued | **Found 2026-12-10, pre-existing and not the kit's.** Every table since 0001 carries `<table>_authenticated_all for all to authenticated using (true)`, so any signed-in member can read and write any table — including their own `members.role` — straight from a browser with the public anon key. Proved on `dev` and put back. The app would not notice a fix (it reads through the service role), but this is a live change to every table in both schemas and needs Fig's decision. Recommended next. |
+| 1f | **The shared feedback bubble (UX standards, step 1)** | **Done — LIVE** | fig-standards `kit/feedback` v2, `--no-pictures`. Merged `51483c5`, deployed **`dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`**. 0024/0025/0026 applied to **both** schemas (one file per schema); `dev` and `public` verified identical. Fig's three fixes in `1942f02`. Found and fixed a kit v2 defect that made the bubble unable to send under RLS (0026). Production check read-only, `public.members` fingerprint unchanged, no test notes on production. `docs/run-report-2026-12-10.md`. |
+| 1g | Tighten RLS on the app's own tables | **Next (Fig: do this before anything else)** | **Found 2026-12-10, pre-existing and not the kit's.** Every table since 0001 carries `<table>_authenticated_all for all to authenticated using (true)`, so any signed-in member can read and write any table — including their own `members.role` — straight from a browser with the public anon key. Proved on `dev` and put back. The app would not notice a fix (it reads through the service role), but this is a live change to every table in both schemas and needs Fig's decision. Recommended next. |
 | 1h | Make `npm run lint` able to pass | Queued | **Pre-existing**, found at pre-flight 2026-12-10. No ESLint config and no ESLint dependency, so `next lint` opens an interactive setup prompt and never returns. `build` and `typecheck` both pass. Adds a dependency, so it needs Fig's go-ahead. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
@@ -174,30 +174,34 @@ The two things this app needed that the kit does not assume:
   from the session server-side and never from the client. The rest of the app
   keeps its service-role client.
 
-**Waiting on Fig.** Three questions are on the board: go live or not, whether to
-take step 1g (the RLS hole) next, and whether the three upstream findings go back
-to fig-standards.
+**LIVE as of 2026-12-10.** Fig said yes after three fixes (the page shell on the
+kit's screens, the theme-toggle legibility, and "anyone's phone number or email"
+instead of "client"). Merged `51483c5`, deployed
+`dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`. 0024/0025/0026 are applied to **both**
+schemas and verified identical. The production check was read-only:
+`public.members` fingerprint unchanged, and **no test note exists on
+production**.
 
-Once Fig says go:
+Rollback, if it is ever needed:
 
 ```
-1. Back up public.feedback_notes (it does not exist yet — the catalogue proof IS the backup).
-2. Apply to `public`, IN THIS ORDER and ALL THREE:
-     0024_feedback_from_inside_the_app_public.sql
-     0025_feedback_action_items_public.sql
-     0026_feedback_insert_policy_after_v2_public.sql
-   Stopping after 0025 leaves the bubble unable to send anything (42501).
-3. Merge feat/feedback-kit to main.
-4. README pre-deploy checklist: git status --porcelain, git diff --quiet origin/main,
-   say what rides along.
-5. vercel deploy --prod
-6. READ-ONLY production check + one production screenshot of the bubble.
-   No test notes written to public.
-
-Rollback: deploy dpl_8itREykmDnhSKDGKv9fy8sM4G72y (d31cc40);
-schema 0025_feedback_action_items_rollback_public.sql (rehearsed on dev,
-refuses when a note sits on doing / handled_another_way / cant_reproduce).
+deploy : dpl_8itREykmDnhSKDGKv9fy8sM4G72y (d31cc40), then
+         dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7 (fe1c62a)
+schema : 0025_feedback_action_items_rollback_public.sql
+         (rehearsed on dev inside an aborted transaction: it refuses, naming the
+          rows, when a note sits on doing / handled_another_way / cant_reproduce,
+          and puts v_feedback_notes and the 2-arg set_feedback_status back)
+backup : ~/backups/ot-committee/pre-feedback-kit-public-2026-12-10T0756Z.md
 ```
+
+Still open, and deliberately not done here:
+
+- **Pictures are off.** A Storage bucket is not schema-split the way the tables
+  are, so `dev` and `public` would share one. Turning them on means fencing the
+  bucket per schema first, not flipping a flag.
+- **No help article**, because this repo has no in-app help system at all.
+- The three kit findings are fig-standards' `docs/BUILD_QUEUE.md` item 20
+  (Fig, 2026-12-10). Nothing to send.
 
 ## 2. Paste in the 8 missing report definitions
 

@@ -1,5 +1,135 @@
 # Run report — 2026-12-10 — ot-committee
 
+## Run 07:56 UTC — Fig's three fixes, and the bubble is LIVE
+
+Fig said yes to going live after three fixes. All three are done, re-shot on
+`dev`, and the kit is now in production.
+
+### The three fixes
+
+**1. The kit's screens had no page shell.** `.fk-page` sets a flex column and a
+gap and nothing else — no max-width, no padding — because the kit cannot know
+what a page looks like in the app it lands in. So all four of its screens sat
+flush against the left edge while every other page in the app is inset. Added
+`.fb-wrap` in `app/globals.css` beside `.set-wrap` / `.wins-wrap` / `.ev-wrap`,
+applied in `FeedbackChrome`.
+
+**1080px**, matching `.ev-wrap`, rather than Settings' own `.set-wrap` at 720:
+these are dense **list** screens, not forms. The owners' screen carries a row of
+nine status filters and the action-items screen puts a status dropdown, a
+"handled another way" box and a button on one line; at 720 both wrap into a
+muddle. `.ev-wrap` (the events calendar) is this app's existing precedent for a
+wide list, so it is an existing width rather than a new number.
+
+**2. The theme toggle "empty box" — it was never empty.** Diagnosed rather than
+guessed: on both `/board` and `/settings/feedback`, in both themes, the SVG is
+present, 16×16 in the DOM, with a computed colour and **no console errors**.
+Captured at 8× it is a perfectly clean moon.
+
+It was a **legibility** problem. The glyph is a thin outline — stroke 1.8 on a
+24 viewBox is about **1.2px** once drawn — in `--muted` grey inside a bordered
+box. At normal size that reads as an empty box, which is exactly how Fig saw it.
+Now `--text` instead of `--muted`, and 18px instead of 16.
+
+It is **app-wide**, in the account bar, not anything to do with Feedback — Fig
+simply happened to be looking at that screenshot. And a 1440px full-page
+screenshot cannot evidence an 18px icon either way, so the proof is the account
+bar captured at 4×.
+
+**3. The wording.** "client phone numbers or emails" → **"anyone's phone number
+or email"**. This app has members of the CC Nashville OT Committee, not clients,
+so the kit's sentence warned about nobody — while the person it needs to stop is
+the one about to type a fellow member's mobile number into the box. The kit's
+README is clear that this one line is the whole of the defence, so it has to name
+the people it is actually defending. The **second and last** kit line this app
+changes; the first is in `feedback-mount.tsx`.
+
+`npm run build` and `npm run typecheck` pass. Commit `1942f02`.
+
+### Live
+
+| | |
+|---|---|
+| Merge | `51483c5` on `main`, pushed |
+| Deploy | **`dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`** (commit `51483c5`) |
+| Rollback | `dpl_8itREykmDnhSKDGKv9fy8sM4G72y` (`d31cc40`), then `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7` (`fe1c62a`) |
+| Backup | `~/backups/ot-committee/pre-feedback-kit-public-2026-12-10T0756Z.md` |
+
+**The backup, measured not assumed.** `public` held **0** feedback tables/views
+and **0** feedback functions before this, so there were no rows to export and the
+rollback is to drop what the migrations create. `public.members` — the one
+existing table the kit references, read-only — was 29 rows, 3 admins, 28 with a
+name.
+
+**Migrations applied to `public`, in order, all three:**
+`0024_feedback_from_inside_the_app_public.sql`,
+`0025_feedback_action_items_public.sql`,
+`0026_feedback_insert_policy_after_v2_public.sql`. Each carries its own fence and
+each passed. **`dev` and `public` now match exactly**: `feedback_notes` 4
+policies, `feedback_replies` 3, `feedback_fix_proofs` 2, RLS on all three, the
+same three views in both. The insert policy on `public` pins a new note to
+`open`, the three-argument `set_feedback_status` is there and the two-argument
+one is gone.
+
+**Pre-deploy checklist (README).** `git status --porcelain` was **clean** —
+nothing uncommitted or untracked riding along. `git diff --quiet origin/main`
+confirmed after pushing. `.vercelignore` keeps out `.env*.local` and the member
+source files (`hats/`, `reference/`, spreadsheets). The dev server pointing at
+`DB_SCHEMA=dev` was stopped before deploying.
+
+### The production check — read-only, and it stayed that way
+
+Signed out, every route answers correctly and **none 500s** — the thing that bit
+`/events` once before, when code shipped ahead of its migrations:
+
+```
+/                               307 -> /board
+/login                          200
+/board                          307 -> /login?redirect=%2Fboard
+/feedback                       307 -> /login?error=not_allowed
+/settings/feedback              307 -> /login?redirect=…
+/settings/feedback/items        307 -> /login?redirect=…
+/settings/feedback/talk-through 307 -> /login?redirect=…
+/events                         307 -> /login?error=not_allowed
+/stats                          307 -> /login?redirect=%2Fstats
+```
+
+**The signed-in screenshot needed care, and did not write to `public`.** The
+obvious way in — POST the magic-link token to the app's `/auth/verify` — is
+**not** read-only: that route runs
+`update members set auth_uid = …, status = 'active'` on every sign-in, which
+against production is a write to a real committee record. So the session was
+minted straight from GoTrue with `verifyOtp` and the cookie assembled by hand;
+the app's route was never called. The account used is **Fig's own**, already
+admin/active/linked.
+
+Proved rather than asserted — `public.members` fingerprinted before and after:
+
+```
+before : 29 rows, md5 49e887cf9c68fe903a5b912a0ca174f7
+after  : 29 rows, md5 49e887cf9c68fe903a5b912a0ca174f7
+feedback_notes 0 · feedback_replies 0 · feedback_fix_proofs 0
+```
+
+**No test note exists on production**, and none ever did.
+
+**The production screenshot is of `/feedback`, not `/board`, on purpose.** The
+first one I took was the org board — and it carried every post holder's real
+name. Every production screenshot this repo has ever committed (2026-12-04) is
+the login page, for exactly that reason. It was deleted and retaken on "My
+feedback", which proves the same three things — the bubble is there, "My
+Feedback" is in the nav, the kit's screens render with the new shell — and shows
+**no member data at all**, because Fig has sent nothing, so it is the empty
+state.
+
+- [**PRODUCTION — the bubble, live**](screens/2026-12-10-PRODUCTION-feedback-light.png)
+  · [dark](screens/2026-12-10-PRODUCTION-feedback-dark.png)
+- The account bar at 4×, showing the toggle fix:
+  [light](screens/2026-12-10-theme-toggle-light.png) ·
+  [dark](screens/2026-12-10-theme-toggle-dark.png)
+
+---
+
 ## Run 06:19 UTC — the shared feedback bubble (fig-standards kit/feedback v2)
 
 Branch `feat/feedback-kit` off `main` at `43f99eb`. **Nothing is merged, nothing
