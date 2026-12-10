@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { requireAdmin } from '@/lib/auth';
 import { AccountBar } from '@/components/account-bar';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,6 +31,7 @@ export default async function SettingsPage() {
   return (
     <>
       <AccountBar email={admin.email} isAdmin />
+      <PageIntro />
       <div className="set-wrap">
         <div className="set-head">
           <h1>Settings</h1>

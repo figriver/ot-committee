@@ -566,6 +566,12 @@ export function manualFor(pathname: string | null | undefined): ManualEntry | nu
   const own = MANUAL.find((m) => isOwnPage(m, p));
   if (own) return own;
 
+  // A page declared uncovered answers with NOTHING, never with the article of
+  // the page above it. The kit's owner screens sit under /settings, and
+  // handing their reader the Settings article would be worse than saying
+  // plainly that this one has no article yet.
+  if (NOT_IN_MANUAL.has(p)) return null;
+
   // A post's hat write-up has no list page of its own; it is Hatting material.
   if (p.startsWith('/post/')) return manualBySlug('post-hats');
   if (p.startsWith('/hatting/hat/')) return manualBySlug('post-hats');

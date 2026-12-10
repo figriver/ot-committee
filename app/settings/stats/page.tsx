@@ -3,6 +3,7 @@ import { requireAdmin } from '@/lib/auth';
 import { getPostsForPicker, getStatsWithContext } from '@/lib/stats';
 import { AccountBar } from '@/components/account-bar';
 import { createStat } from './actions';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +33,7 @@ export default async function StatsPage({
   return (
     <>
       <AccountBar email={admin.email} isAdmin />
+      <PageIntro />
       <div className="stx-wrap">
         <div className="stx-head">
           <h1>Manage Stats</h1>

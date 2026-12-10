@@ -7,6 +7,7 @@ import { AccountBar } from '@/components/account-bar';
 import { MeetingSubNav } from '@/components/meeting-subnav';
 import { WinComposer } from '@/components/win-composer';
 import { MinutesEditor } from '@/components/minutes-editor';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,7 @@ export default async function MeetingEnterPage({
     <>
       <AccountBar email={member.email} isAdmin={isAdmin} />
       <MeetingSubNav active="enter" />
+      <PageIntro />
       <div className="mt-wrap">
         <div className="mt-head">
           <div>

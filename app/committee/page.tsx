@@ -8,6 +8,7 @@ import { AccountBar } from '@/components/account-bar';
 import { CommitteeBoard, type CommitteeGroup } from '@/components/committee-client';
 import { StatsSubNav } from '@/components/stats-subnav';
 import { ControlSelect, RangeSelect } from '@/components/graph-controls';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -89,6 +90,7 @@ export default async function CommitteePage({
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <StatsSubNav active="committee" isAdmin={member.role === 'admin'} />
+      <PageIntro />
       <div className="cm-wrap">
         <div className="cm-head">
           <div>

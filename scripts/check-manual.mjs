@@ -142,6 +142,30 @@ for (const m of MANUAL) {
 note('Audience disagrees with the page:', gateWrong);
 
 // ---------------------------------------------------------------------------
+// 4b. Every page draws its "About this page" strip.
+//
+// The strip is rendered by the page (not by the account bar) so it sits under
+// that page's own sub-nav, which means a new page can forget it. It cannot
+// forget it quietly.
+// ---------------------------------------------------------------------------
+/** Where a page really lives, when it is not app/<href>/page.tsx. */
+const PAGE_FILE = {
+  // /meeting redirects to the current week; the page you land on is the week's.
+  '/meeting': 'app/meeting/[week]/page.tsx',
+};
+const introMissing = [];
+for (const m of MANUAL) {
+  const file = join(ROOT, PAGE_FILE[m.href] ?? join('app', m.href.replace(/^\//, ''), 'page.tsx'));
+  if (!existsSync(file)) {
+    introMissing.push(`${m.slug}: no page file at ${file.replace(ROOT + '/', '')}`);
+    continue;
+  }
+  if (!readFileSync(file, 'utf8').includes('<PageIntro'))
+    introMissing.push(`${m.slug}: ${file.replace(ROOT + '/', '')} does not render <PageIntro />`);
+}
+note('Pages with no "About this page" strip:', introMissing);
+
+// ---------------------------------------------------------------------------
 // 5-6. Every article is written, and no orphan files.
 // ---------------------------------------------------------------------------
 const CONTENT = join(ROOT, 'content', 'manual');

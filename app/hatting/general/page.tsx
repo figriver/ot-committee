@@ -3,6 +3,7 @@ import { requireMember } from '@/lib/auth';
 import { listGeneralHatsByGroup, listGroups } from '@/lib/general-hats';
 import { createGeneralHat, moveGeneralHat } from '@/app/hatting/actions';
 import { HattingSubNav } from '@/components/hatting-subnav';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -20,6 +21,7 @@ export default async function GeneralHatsPage() {
   return (
     <>
       <HattingSubNav active="general" />
+      <PageIntro />
       <div className="gh-wrap">
       <header className="gh-head">
         <h1>General Hats</h1>

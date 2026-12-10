@@ -14,6 +14,7 @@ import { StatsSubNav } from '@/components/stats-subnav';
 import { DetailEntryCard } from '@/components/detail-entry';
 import { detailKinds, linesFor } from '@/lib/detail-lines';
 import { specFor, HOURS_KIND } from '@/lib/stat-details';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -88,6 +89,7 @@ export default async function ReportPage({
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <StatsSubNav active="enter" isAdmin={member.role === 'admin'} />
+      <PageIntro />
       <div className="rpt-wrap">
         <div className="rpt-head">
           <h1>Stats</h1>

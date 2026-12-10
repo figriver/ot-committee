@@ -6,6 +6,7 @@ import { InviteForm } from './invite-form';
 import { setMemberRole, setMemberName } from './actions';
 import type { Member } from '@/lib/types';
 import { memberDisplayNames } from '@/lib/member-names';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -32,6 +33,7 @@ export default async function MembersPage({
   return (
     <>
       <AccountBar email={admin.email} isAdmin />
+      <PageIntro />
       <div className="members-wrap">
         <div className="members-head">
           <h1>Members</h1>

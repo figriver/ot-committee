@@ -6,6 +6,7 @@ import { getLockConfig, isLockedAt, describeLock } from '@/lib/lock';
 import { resolveWeekEnding, addDaysISO, formatWeekEnding } from '@/lib/week';
 import { AccountBar } from '@/components/account-bar';
 import { CollectionClient } from '@/components/collection-client';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,7 @@ export default async function CollectionPage({
   return (
     <>
       <AccountBar email={member.email} isAdmin />
+      <PageIntro />
       <div className="col-wrap">
         <div className="col-head">
           <div>

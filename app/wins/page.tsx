@@ -7,6 +7,7 @@ import { isWeekEnding } from '@/lib/week';
 import { AccountBar } from '@/components/account-bar';
 import { MeetingSubNav } from '@/components/meeting-subnav';
 import { WinsFilterBar, WinRow } from '@/components/wins-client';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -52,6 +53,7 @@ export default async function WinsPage({ searchParams }: { searchParams: Promise
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <MeetingSubNav active="wins" />
+      <PageIntro />
       <div className="wins-wrap">
         <div className="wins-head">
           <div>

@@ -14,6 +14,7 @@ import { myOpenChecklistItems } from '@/lib/checklist';
 import { getPostsForPicker } from '@/lib/stats';
 import { memberOptions } from '@/lib/member-names';
 import { gridRange, isMonth, monthOf, todayISO, formatLongDate } from '@/lib/calendar';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +47,7 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
+      <PageIntro />
       <div className="ev-wrap">
         <div className="ev-head">
           <div>
