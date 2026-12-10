@@ -1,5 +1,92 @@
 # Run report — 2026-12-10 — ot-committee
 
+## Run 22:45 UTC — help and tours are LIVE on production
+
+Fig: *"Yes to all three"* (22:18 UTC). Merged, deployed, checked read-only.
+
+| | |
+|---|---|
+| Merged | `feat/help-and-tours` → `main` as **`53323ef`** |
+| Deployed | **`dpl_5wDucn7zBVKZtjmm3fTb9Zppjxb4`**, target production, READY |
+| Rollback | `dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q` (`11ca23c`) |
+| Migration | **none** — no schema change of any kind |
+
+### Pre-deploy checklist (README)
+
+- `git status --porcelain` — **empty**: nothing uncommitted and nothing
+  untracked, so nothing rode along uninvited.
+- `git diff --quiet origin/main` — the working tree **is** `origin/main`.
+- What the deploy changes against what was live: 33 files, all of them the help
+  system (`lib/manual.ts`, `content/manual/*.md`, the five components, the two
+  `/help` pages, the API route, the CSS block, `package.json`,
+  `scripts/check-manual.mjs`) plus `CLAUDE.md`. Nothing else.
+- Ignored-but-present: `.vercel/` (in `.vercelignore`), `next-env.d.ts`
+  (needed), `supabase/.temp/cli-latest` (6 bytes, a CLI version string — no
+  secret, and present on every previous deploy).
+
+**One risk checked rather than assumed.** The articles are read from disk at
+request time, and the path is built from a slug, which static analysis cannot
+see — so they could have been left out of the deployed function and the panel
+would have failed on Vercel while working locally. They were not: the trace
+files list all 18.
+
+```
+.next/server/app/api/help/[slug]/route.js.nft.json → 18 content/manual entries
+.next/server/app/help/[slug]/page.js.nft.json      → 18
+.next/server/app/help/page.js.nft.json             → 0   (the index reads none)
+```
+
+No `outputFileTracingIncludes` was needed, so none was added.
+
+### Production check — READ ONLY
+
+Signed out, over plain HTTP against the live site:
+
+```
+/help                307 /login?error=not_allowed
+/help/org-board      307 /login?error=not_allowed
+/api/help/org-board  307 /login?error=not_allowed
+/board               307 /login?redirect=%2Fboard
+```
+
+Signed in — **as Fig's own account, with the session minted straight off GoTrue
+and the cookie assembled with `@supabase/ssr`'s own chunker**, exactly as on
+2026-12-10 earlier: the app's `/auth/verify` runs
+`update members set auth_uid = …, status = 'active'` on every sign-in, which
+against `public` is a write to a real committee record, so that route was never
+called.
+
+```
+/help lists 18 articles in: ORG BOARD · STATS · MEETING · HATTING · EVENTS · SETTINGS · YOU
+/board       help panel says "Org Board" ✓, tour offered: yes
+/events      help panel says "Events"    ✓, tour offered: yes
+/hatting     help panel says "Post Hats" ✓, tour offered: yes
+/dashboard   help panel says "My Stats"  ✓, tour offered: yes
+```
+
+**Nothing was written to `public`.** Fingerprinted before and after:
+
+```
+before : public.members 29 rows, md5 bac8a9b954f1af06042505c126224a4a
+after  : public.members 29 rows, md5 bac8a9b954f1af06042505c126224a4a
+         feedback_notes 0 · stat_entries 1701 · member_hours 1 · wins 0 · meeting_minutes 0  (both)
+```
+
+### Production screenshots
+
+Both carry **no committee data** — the org board, members, events and minutes
+all show real members' names, so neither is used (CLAUDE.md).
+
+- [The Help panel on My feedback](screens/2026-12-10-PRODUCTION-help-panel-feedback-light.png)
+- [The /help index](screens/2026-12-10-PRODUCTION-help-index-light.png)
+
+### Next, in the same run
+
+Fig's third yes: the **"About this page" strip**. Built on
+`feat/about-this-page` and **not merged** — see the section below.
+
+---
+
 ## Run 22:10 UTC — in-app help and a guided tour for every page (UX standards, step 2)
 
 Branch **`feat/help-and-tours`** off `main` at `305f707`. Commit **`0804c71`**.

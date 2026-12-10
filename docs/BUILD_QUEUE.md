@@ -14,7 +14,7 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 | 1e | The one unusable member address | Waiting on Fig | Member `351be482-6d80-4701-af71-c93558752b11` has an address with no dot in the domain, so it was skipped. Fig is sending the real one; correct it in Settings > Members, then re-run the backfill dry run for that one row. |
 | 1f | **The shared feedback bubble (UX standards, step 1)** | **Done — LIVE** | fig-standards `kit/feedback` v2, `--no-pictures`. Merged `51483c5`, deployed `dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`, then re-deployed **`dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q`** (`11ca23c`) with the theme toggle's real fix. 0024/0025/0026 applied to **both** schemas (one file per schema); `dev` and `public` verified identical. Fig's three fixes in `1942f02`. Found and fixed a kit v2 defect that made the bubble unable to send under RLS (0026). Production check read-only, `public.members` fingerprint unchanged, no test notes on production. `docs/run-report-2026-12-10.md`. |
 | 1g | Tighten RLS on the app's own tables | **Done — LIVE** | **Found 2026-12-10, pre-existing and not the kit's.** Every table since 0001 carries `<table>_authenticated_all for all to authenticated using (true)`, so any signed-in member can read and write any table — including their own `members.role` — straight from a browser with the public anon key. Proved on `dev` and put back. The app would not notice a fix (it reads through the service role), but this is a live change to every table in both schemas and needs Fig's decision. Built and proved on **`dev` only** as 0027 (+ a rehearsed rollback): 23 `using(true)` policies → 0, self-promotion refused, every page fine as member and admin, the feedback kit still working. **Stopped before `public`** because the check Fig asked for found that the feedback kit reads `members` through the cookie client, so `members` needs a narrow SELECT-only policy rather than none. Fig said yes (2026-12-10 17:19). **0027 applied to both schemas.** 23 `using(true)` policies → 0; `members` read-only (own row, or all if admin) and writable by nobody over the API; the self-promotion probed on production answers 0 rows changed with `public.members` unchanged. All 10 signed-in pages still render real content (counted, not just 200s). `supabase-live-rls.sh`: ot-committee **PASS**, was 23 WARN. |
-| 1i | **In-app help + a guided tour for every page (UX standards, step 2)** | **Needs Fig** | Branch `feat/help-and-tours` (`0804c71`), **not merged, not deployed, no migration**. One list `lib/manual.ts` (18 pages, 48 tour stops), 18 written articles in `content/manual/`, Help in the top bar beside Sign out, `/help` index (13 articles as a member, 18 as an admin). `scripts/check-manual.mjs` runs from `prebuild` and as `npm test`, and fails the build on a page with no article, an article with no page, a stub, an orphan file, a tour outside 2–4 stops or a stop pointing at words the app no longer has — each of the six proved by breaking it. Every tour walked stop by stop on dev (18/18 found, each offered once); Esc/Close/no-overlay/phone asserted; 0px overflow at 375px. Fig to OK going live. `docs/run-report-2026-12-10.md` (Run 22:10 UTC). |
+| 1i | **In-app help + a guided tour for every page (UX standards, step 2)** | **Done — LIVE** | Fig said yes 2026-12-10 22:18. Merged `53323ef`, deployed **`dpl_5wDucn7zBVKZtjmm3fTb9Zppjxb4`**. One list `lib/manual.ts` (18 pages, 48 tour stops), 18 written articles, Help in the top bar beside Sign out, `/help` index (13 articles as a member, 18 as an admin). `scripts/check-manual.mjs` runs from `prebuild` and as `npm test` and fails the build on a page with no article, an article with no page, a stub, an orphan file, a tour outside 2–4 stops or a stop pointing at words the app no longer has — each proved by breaking it. **No migration.** Production check read-only: `public.members` fingerprint unchanged, all four pages answer with the right article. `docs/run-report-2026-12-10.md` (Runs 22:10 and 22:45 UTC). |
 | 1h | Make `npm run lint` able to pass | Queued | **Pre-existing**, found at pre-flight 2026-12-10. No ESLint config and no ESLint dependency, so `next lint` opens an interactive setup prompt and never returns. `build` and `typecheck` both pass. Adds a dependency, so it needs Fig's go-ahead. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
@@ -245,8 +245,10 @@ original policy definitions:
 Branch `feat/help-and-tours` off `main` at `305f707`, commit `0804c71`. Full
 detail in `docs/run-report-2026-12-10.md` (Run 22:10 UTC).
 
-**What is live: nothing.** Not merged, not deployed, and no schema change of any
-kind was needed.
+**LIVE as of 2026-12-10.** Fig said yes at 22:18 UTC; merged as `53323ef` and
+deployed **`dpl_5wDucn7zBVKZtjmm3fTb9Zppjxb4`**. No schema change of any kind
+was needed. The production check was read-only and `public.members` is
+unchanged, row for row.
 
 What it is: one list (`lib/manual.ts`) holding every nav page's href, slug,
 title, one-sentence summary, audience and 2–4 stop tour; 18 written articles as
@@ -259,17 +261,13 @@ gets its help with it.
 The rule is now in this repo's CLAUDE.md and the build enforces the half a
 machine can: `npm test` / `prebuild` → `scripts/check-manual.mjs`.
 
-**Two things for Fig to decide:**
+**Both open questions are answered (Fig, 2026-12-10 22:18):**
 
-1. The feedback kit's three owner screens (`/settings/feedback`,
-   `…/items`, `…/talk-through`) have **no article**. They are the shared kit's
-   own screens and their help belongs with the kit, so they are declared in
-   `NOT_IN_MANUAL` and named out loud at the foot of `/help`. The real fix is an
-   article shipped by fig-standards `kit/feedback`.
-2. The standard's **"About this page" header strip** (consulting-dashboardv2
-   `PageIntro.tsx`, 2026-12-09) is **not** included — it was not in the prompt
-   and it would touch all 18 pages. The data for it already exists; say the word
-   and it is a small follow-up.
+1. The feedback kit's three owner screens (`/settings/feedback`, `…/items`,
+   `…/talk-through`) **stay uncovered here**, declared in `NOT_IN_MANUAL` and
+   named out loud at the foot of `/help`. Their help belongs with the kit and is
+   queued as **fig-standards build-queue item 24**.
+2. The **"About this page" strip** is a yes, and is built — item **1j** below.
 
 ## 2. Paste in the 8 missing report definitions
 

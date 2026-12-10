@@ -4,7 +4,7 @@
 
 Shared rules (run reports, BUILD_QUEUE, screenshots, Telegram line, backups, no merge without Fig) live in /home/claude-hal/.claude/CLAUDE.md. These are the rules specific to this repo.
 
-- Live URL: https://ot-committee.vercel.app (Vercel project `ot-committee`). Latest production deploy is 11ca23c (dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q, 2026-12-10). Previous: 51483c5 (dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv) — the rollback target.
+- Live URL: https://ot-committee.vercel.app (Vercel project `ot-committee`). Latest production deploy is 53323ef (dpl_5wDucn7zBVKZtjmm3fTb9Zppjxb4, 2026-12-10 — in-app help + tours). Previous: 11ca23c (dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q) — the rollback target.
 - Deploys: **a push to `main` does NOT deploy anything.** Confirmed 2026-12-04: the Vercel project has **no Git link** (`project.link` is null), so nothing watches the repo. Every production deploy is `vercel deploy --prod` by hand from a checkout. Past deploys carry a `githubCommitSha` only because the CLI records the commit it was run from. `vercel deploy` ships the **working tree**, not the last commit: run `git status --porcelain` first, confirm `git diff --quiet origin/main`, and keep unfinished files out (see README).
 - Data: Supabase project `ot-committee` (ref `aduhjzhvppkzjslzovwk`). Schema `public` is the real committee record; schema `dev` is for testing. `DB_SCHEMA=dev` for local runs and every test; never seed, test or write to `public`. Production checks are read-only.
 - Migrations are run by hand in the SQL editor (not tracked by Supabase), once per schema: apply to `dev` first, then `public` before the code that needs it ships. Code and schema ship separately; `/events` once 500'd because of this.
