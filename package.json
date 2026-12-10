@@ -4,6 +4,8 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "test": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/check-manual.mjs",
+    "prebuild": "node --no-warnings=MODULE_TYPELESS_PACKAGE_JSON scripts/check-manual.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "next lint",

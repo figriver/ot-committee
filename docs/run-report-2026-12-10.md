@@ -1,5 +1,198 @@
 # Run report — 2026-12-10 — ot-committee
 
+## Run 22:10 UTC — in-app help and a guided tour for every page (UX standards, step 2)
+
+Branch **`feat/help-and-tours`** off `main` at `305f707`. Commit **`0804c71`**.
+**Nothing merged, nothing deployed, no migration, no write to `public`.** Fig
+looks first.
+
+Every page a member can reach from the nav now has a written help article and a
+2–4 stop tour, both from one list, and the build refuses to go out if that stops
+being true.
+
+### What shipped
+
+| Piece | Where |
+|---|---|
+| The one list — href, slug, title, one-sentence summary, audience, tour stops | `lib/manual.ts` (18 entries, 48 stops) |
+| The articles, written | `content/manual/*.md` (18 files, 45 KB) |
+| The tour | `components/guided-tour.tsx` + `components/page-tour.tsx` |
+| "Help for this page" | `components/help-panel.tsx`, `components/help-markdown.tsx`, `components/help-launcher.tsx` |
+| The index and one article | `app/help/page.tsx`, `app/help/[slug]/page.tsx`, `app/api/help/[slug]/route.ts` |
+| The build check | `scripts/check-manual.mjs`, wired to `prebuild` **and** `npm test` |
+| Styling | one block at the foot of `app/globals.css`, tokens only, light and dark |
+
+**Mounted where the feedback bubble is**, and for the same reason: this app has
+no signed-in layout, so `components/account-bar.tsx` is the only thing every
+signed-in page draws. Help, the panel and the page's tour hang off it, so a new
+page that draws the bar gets all three with it.
+
+**The 18 pages.** Org Board · My Stats · Enter · Committee Stats · Bulk stats
+entry (admin) · Meeting · Wins & Results · Past meetings · Meeting entry · Post
+Hats · General Hats · Events · Settings (admin) · Members (admin) · Manage Stats
+(admin) · Collection (admin) · My feedback · Help.
+
+### How the help is reached, and what it does
+
+- **Help sits in the top bar beside Sign out**, on every signed-in page — the
+  same place every time, which is checklist item 9 of the standard.
+- It opens the article for the page you are on **without leaving the page**, with
+  **"Take the tour of this page"** at the top.
+- On a page *under* a page — a division, a post, one event, one stat's history —
+  it opens the parent's article and says so, and offers no tour, because the
+  stops point at the list and not at the thing you opened.
+- **`/help`** lists every article in nav order. An admin page is listed only for
+  an admin. At the foot, for admins, it **names what it does not cover** instead
+  of hiding it.
+- Articles are **files in the repo**, not rows, so they ship in the same commit
+  as the page, are read in the same diff, and can be checked at build time.
+
+### The tours
+
+Two to four stops, all on the page you are on. No overlay — a slim bar in the
+corner, a ring and a pulsing dot, and the page stays clickable underneath.
+**First visit to a page offers it once** ("Show me around" / "I'll explore");
+after that only Help starts it. **Close and Esc always work.**
+
+A stop names what to point at as exact visible text, a `.class`, or `@marker`
+(`data-tour="…"`), and can name **several in order** — which is how one stop
+works at both widths: the board's "who it reports to" points at the Chairman box
+on a computer and at the phone's executive strip at 375px. Only one file needed
+markers at all (`components/board-client.tsx`, four of them); everything else
+points at text or classes the app already had.
+
+### The build check — and each failure, proved
+
+`npm test` and `npm run build` both run `scripts/check-manual.mjs`. There was no
+test runner and adding one adds a dependency, so this is a **plain Node script**:
+it imports `lib/manual.ts` directly under Node's type stripping (local 22.23,
+Vercel's project setting is **24.x**, both fine), with no build step and no
+second copy of the list. It reads the nav out of the real nav files
+(`account-bar.tsx`, the three sub-navs, the Settings hub), so adding a nav link
+without an article fails.
+
+Each failure mode was **deliberately broken and the output recorded**:
+
+```
+A. a nav link with no article   → Pages in the nav with no entry …: /roster
+B. an entry whose file is gone  → wins.md is missing — write it, in the same commit as the page
+C. a file with no entry         → Files in content/manual with no entry …: orphan.md
+D. a stub article               → help.md is a stub (13 characters, needs 700+)
+                                  help.md needs the "## What this page shows" section
+E. a tour with one stop         → general-hats: 1 stops — a tour is two to four
+F. a renamed heading            → post-hats stop 2: "Hatted posts" is not in the app any more
+```
+
+It also checks: an entry pointing at a page the nav no longer offers; a page on
+the "not covered" list turning up in the nav after all; an audience that
+disagrees with the page's own `requireAdmin()`; duplicate slugs; a summary that
+is not a sentence; and the lookups the panel depends on.
+
+Clean run: `manual: 18 pages, 18 written articles, 48 tour stops — all present.`
+
+### Proved on dev
+
+`DB_SCHEMA=dev`, `next start` on localhost, Playwright 1.49.1, signed in as the
+**fabricated** dev members only (Ann Example, a member; Dee Proof, an admin —
+both `@example.com`). Every holder name on the dev board is fabricated too, so
+no committee data is in any screenshot. `public` was not read or written.
+
+**Every tour walked, stop by stop, on its own page** — the gap the guided-tours
+standard says nobody has closed ("the test counts stops; it cannot see the
+page"). 18 tours, 48 stops, as the role that can open each page:
+
+```
+all 18: all stops found · offered once
+```
+
+One real defect was found this way and fixed before the commit: **Past
+meetings** stop 2 pointed at a row's tags, and `dev` has no meetings recorded,
+so there was no row. Rewritten to point at the head and then the list-or-empty
+line, which is honest on a quiet committee. (The component already says "I can't
+see this part on screen right now" rather than pointing at nothing — but a stop
+that *always* misses on an empty page is a badly written stop, not a feature.)
+
+**The behaviour the standard asks for, as assertions:**
+
+```
+PASS  Esc closes the help panel
+PASS  Esc closes the tour
+PASS  no overlay over the page while touring
+PASS  Close ends the tour
+PASS  a division shows the Org Board article
+PASS  …with no tour button
+PASS  …and says where it came from
+PASS  a member asking for an admin article gets 404
+PASS  …and the API refuses it (403)
+PASS  …and an invented slug is not a file read
+PASS  signed out, /help sends you to the login page
+PASS  signed out, the article API redirects to login instead of answering
+```
+
+**Phone (375px):** the tour found its target, drew its ring, raised **no**
+"can't see it" note, and `/help` measured **0px horizontal overflow**.
+
+`npm run typecheck` clean. `npm run build` **exit 0** (the help check runs inside
+it). `npm run lint` is still the pre-existing problem in build-queue item 1h and
+was not touched.
+
+### Screenshots
+
+| | Light | Dark |
+|---|---|---|
+| Help panel, Org Board | [light](screens/2026-12-10-help-panel-board-light.png) | [dark](screens/2026-12-10-help-panel-board-dark.png) |
+| Help panel, Stats → Enter | [light](screens/2026-12-10-help-panel-enter-light.png) | [dark](screens/2026-12-10-help-panel-enter-dark.png) |
+| A tour mid-way (stop 2 of 3, Org Board) | [light](screens/2026-12-10-help-tour-board-midway-light.png) | [dark](screens/2026-12-10-help-tour-board-midway-dark.png) |
+| `/help` as a member — **13 articles** | [light](screens/2026-12-10-help-index-member-light.png) | [dark](screens/2026-12-10-help-index-member-dark.png) |
+| `/help` as an admin — **18 articles** | [light](screens/2026-12-10-help-index-admin-light.png) | [dark](screens/2026-12-10-help-index-admin-dark.png) |
+| One article on its own page | [light](screens/2026-12-10-help-article-enter-light.png) | |
+
+At phone width (375px): [the Help panel](screens/2026-12-10-help-panel-phone-light.png) ·
+[a tour mid-way](screens/2026-12-10-help-tour-phone-light.png) ·
+[`/help`](screens/2026-12-10-help-index-phone-light.png).
+
+The member's index and the admin's are the pair that proves the audience rule:
+**13 against 18**, with no Settings section and no `admins` badges on the
+member's.
+
+### Decisions I made, worth Fig's eye
+
+1. **The three feedback-kit owner screens have no article.** `/settings/feedback`,
+   `/settings/feedback/items` and `/settings/feedback/talk-through` are the
+   shared kit's own screens, byte-identical in every app that installs it, and
+   they are reached from inside the kit rather than from this app's nav. Writing
+   their help here would be writing the kit's help in one app, and it would go
+   stale the next time the kit is updated. They are named in `NOT_IN_MANUAL`
+   with that reason, the check fails if one ever appears in the nav, and `/help`
+   tells admins out loud that they are not covered. **The better fix is an
+   article shipped with the kit** — that is fig-standards' call, not this repo's.
+2. **No "About this page" header strip.** The standard added one on 2026-12-09
+   (consulting-dashboardv2 `PageIntro.tsx`): a fold-away strip at the top of
+   every page with the summary, the tour's stops as steps, and both buttons.
+   It is not in this step's prompt and it would touch all 18 pages, so I left it
+   out rather than widen the change. It is a clean next step if Fig wants it —
+   the data is already there, nothing would be typed twice.
+3. **`npm test` is new**, and it runs only this check. Named `test` so the next
+   thing to add has an obvious home.
+4. **One `prebuild` risk, closed:** the check reads `lib/manual.ts` under Node's
+   type stripping. If the build ever ran on Node older than 22.18 the script
+   would stop the build with a clear message rather than skip itself. Vercel's
+   project setting is 24.x.
+
+### Not done / still open
+
+- Nothing is merged and nothing is deployed. Production is still
+  `dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q` (`11ca23c`).
+- **No migration was needed**, as the prompt expected. No schema change of any
+  kind.
+- Item **1h** (`npm run lint` cannot pass — no ESLint config or dependency) is
+  untouched and still needs Fig's go-ahead for the dependency.
+- Articles describe behaviour as it is **today**. The two things they say
+  "ask Fig" about — no stat rename, no stat delete, no member removal — are real
+  gaps in the app, not gaps in the writing.
+
+---
+
 ## Run 17:19 UTC — the `using (true)` hole is CLOSED on production
 
 Fig: *"Yes — read-only for members, closed everywhere else."*

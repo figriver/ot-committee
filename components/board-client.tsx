@@ -500,7 +500,8 @@ function ChairmanBox({ post }: { post: ExecPost | null }) {
     { label: 'Add Executive', onSelect: () => run(() => addExecutive()) },
   ];
   return (
-    <div className={`ob-exec chairman${edit.pending || holderEdit.pending ? ' pending' : ''}`} onContextMenu={(e) => open(e, items)}>
+    // data-tour: the first stop of the board's tour points here (lib/manual.ts).
+    <div className={`ob-exec chairman${edit.pending || holderEdit.pending ? ' pending' : ''}`} data-tour="board-exec" onContextMenu={(e) => open(e, items)}>
       <div className="ob-exec-role">Chairman</div>
       <div className="ob-exec-title">
         {edit.editing ? (
@@ -706,7 +707,7 @@ function DivisionColumn({
   const raised = RAISED_DIVISIONS.has(division.number);
 
   return (
-    <div className={`ob-divcol${raised ? ' ob-raised' : ''}`}>
+    <div className={`ob-divcol${raised ? ' ob-raised' : ''}`} data-tour="board-division">
       <div
         className="ob-divcol-head"
         style={{ background: color, color: ink }}
@@ -933,8 +934,10 @@ function MobileBoard({
 
   return (
     <div className="ob-mobile">
-      {/* Executive structure as a simple labeled section (no connector tree). */}
-      <div className="mb-exec">
+      {/* Executive structure as a simple labeled section (no connector tree).
+          data-tour is the phone half of the board tour's first stop: the
+          desktop tree is display:none here, so the tour finds this instead. */}
+      <div className="mb-exec" data-tour="board-exec">
         <div className="mb-exec-row">
           <span className="mb-exec-label">Chairman</span>
           <span className="mb-exec-val">
@@ -983,7 +986,7 @@ function MobileDivision({
   const color = division.color ?? '#e5e7eb';
   const ink = textOn(color);
   return (
-    <div className={`mb-div${open ? ' open' : ''}`}>
+    <div className={`mb-div${open ? ' open' : ''}`} data-tour="board-division">
       <button
         type="button"
         className="mb-div-head"

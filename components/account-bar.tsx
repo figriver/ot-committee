@@ -1,6 +1,9 @@
 import Link from 'next/link';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { FeedbackMount } from '@/app/_feedback/feedback-mount';
+import { HelpLauncher } from '@/components/help-launcher';
+import { HelpPanel } from '@/components/help-panel';
+import { PageTour } from '@/components/page-tour';
 // The kit's stylesheet is imported in app/layout.tsx, not here — the kit's own
 // four screens do not draw this bar, and importing it here left them unstyled.
 // The reason is written out in full at the top of that file.
@@ -89,12 +92,22 @@ export function AccountBar({
         </span>
       )}
       <ThemeToggle />
+      {/* Help sits beside Sign out, in the same place on every signed-in page
+          (fig-standards in-app-help.md). It opens the article for the page you
+          are on, with that page's tour at the top of it. */}
+      <HelpLauncher />
       <form action="/auth/signout" method="post">
         <button type="submit" className="acct-btn">
           Sign out
         </button>
       </form>
       <FeedbackMount />
+      {/* THE HELP SYSTEM IS MOUNTED HERE, for the same reason the feedback
+          bubble is: this bar is the only thing every signed-in page has, so it
+          is this app's way of saying "somebody is signed in". A new page that
+          draws the bar gets its article, its Help link and its tour with it. */}
+      <HelpPanel isAdmin={isAdmin} />
+      <PageTour isAdmin={isAdmin} />
     </div>
   );
 }
