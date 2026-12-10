@@ -1,5 +1,135 @@
 # Run report — 2026-12-10 — ot-committee
 
+## Run 08:30 UTC — closing the `using (true)` hole: proved on dev, STOPPED before public
+
+Fig: *"close the RLS hole right after the bubble is live, before anything else"*
+— and *"first check that nothing in the app reads or writes those tables through
+the anon or cookie client. If something does, stop and ask on the board."*
+
+**Something does. So this is a stop, with the work proved on `dev` and `public`
+untouched.**
+
+### The check Fig asked for, file by file
+
+Every `.from('…')` in `app/`, `lib/` and `components/` goes through
+`getServiceClient()` — the service role, which bypasses RLS. The anon, cookie
+and browser clients are used for **auth operations only**:
+
+| Where | What it does with the anon/cookie client |
+|---|---|
+| `middleware.ts` | `auth.getUser()` |
+| `app/auth/verify/route.ts` | `auth.verifyOtp()` — the members write is service-role |
+| `app/auth/callback/route.ts` | `auth.exchangeCodeForSession()`, `auth.signOut()` — members write is service-role |
+| `app/auth/signout/route.ts` | `auth.signOut()` |
+| `lib/auth.ts` | `auth.getUser()` — the members read is service-role |
+| `lib/oauth-allowlist.ts`, `lib/magic-link.ts` | service-role only |
+| `lib/supabase/browser.ts` | `signInWithOAuth` (the Google button) |
+
+So 22 of the 23 tables can lose their policy outright and the app will not
+notice.
+
+### The exception, and it is the thing to decide
+
+**`members` cannot be closed the same way.** The feedback kit that went live two
+hours ago reads it **as the signed-in person**, in four places — deliberately,
+because that is exactly what lets RLS decide who sees whose notes:
+
+1. `feedbackPerson()` — `app/_feedback/feedback-adapter.ts`, through
+   `lib/supabase/rls.ts`, the cookie client Fig named
+2. `feedback_current_person()` — `security invoker`
+3. `feedback_is_owner()` — `security invoker`
+4. `feedback_person_name(uuid)` — `security invoker`, and an **admin** needs it
+   for *other* people's names on the owners' screen
+
+Leave `members` with no policy and all four answer nothing: every feedback
+insert refused, every list empty, every name blank on the owners' screen.
+
+**So `members` gets a narrow READ policy instead of none** — own row, or all of
+them if you are an admin — and **no write policy at all**, which is the line
+that actually closes the self-promotion.
+
+**The recursion trap.** A policy on `members` whose `USING` clause queries
+`members` fails with `42P17: infinite recursion detected in policy`. The two
+helpers in migration 0027 are `security definer` precisely so the policy can
+call them. They are read-only, take no arguments, and answer only about the
+caller.
+
+That is the decision: **the fix is not "remove `using (true)` everywhere", it is
+that plus a narrow read policy on `members`.** Fig asked to be asked.
+
+### What is already built and proved, on `dev` only
+
+`0027_close_the_using_true_policies_{dev,public}.sql`, generated per schema, and
+a rollback beside it.
+
+- **Applied to `dev`.** 23 `using (true)` policies → **0**. `members` left with
+  one `SELECT`-only policy. The kit's 9 policies untouched.
+- **The self-promotion is refused.** Same probe as before, as a real signed-in
+  member with the anon key: `ROWS CHANGED: 0`, and `ann.role` is still
+  `member` in the database. (Worth noting the *shape* of the refusal: under RLS
+  an UPDATE that matches no row is **not an error** — PostgREST answers 200 and
+  reports 0 rows changed. A check that only accepts a thrown exception would
+  call this a failure. It is verified against the row itself, not the count.)
+- **The org-board tables hand a signed-in member nothing**: `divisions`,
+  `posts`, `stats`, `wins`, `meeting_minutes`, `events` → 0 rows each.
+- **`members` behaves exactly as the kit needs**: a member reads **her own row
+  only** (1); an admin reads **all 6, with names**; and **neither can write it**
+  — not even the admin, because that stays behind `requireAdmin()`.
+- **The feedback kit still works end to end** — Ann sees her 4, the admin sees
+  all 5, words and names intact.
+- **Every page, as a member and as an admin: 0 broken.** 17 routes each; every
+  redirect is the expected one (`admins_only` for a member on Settings,
+  `/meeting` → this week). The board renders in full.
+- **The rollback was RUN, not read**, inside a transaction that was aborted: all
+  23 `using (true)` policies restored, `members` writable again, both helpers
+  dropped, the kit's 9 policies untouched. Then aborted, so `dev` stays closed.
+
+Screenshots: [as a member](screens/2026-12-10-after-rls-member-board.png) ·
+[as an admin](screens/2026-12-10-after-rls-admin-board.png).
+
+### Two things found while building it
+
+**A bug in my own splitter, caught before it ran.** The first draft of 0027 had
+`format('drop policy %I on public.%I', …)`. Because `public.%I` has no
+identifier after the dot, `scripts/split-kit-migration.mjs` **did not even look
+at it** — so the `dev` copy of the migration carried dynamic SQL naming
+**production**, and would have dropped production's policies while claiming to
+run on dev. Caught by reading the generated file rather than trusting the
+counter.
+
+Both ends are fixed: the splitter now **refuses** any `public.` followed by a
+non-identifier (ignoring `--` comments, so a file may still document the bad
+shape), and the migration takes its schema from the catalogue row
+(`r.schemaname`) so no schema name appears in its dynamic SQL at all. The
+rollback derives its schema from `'public.members'::regclass`, an anchor the
+splitter *does* rewrite.
+
+**The scanner's baseline.** `fig-standards/scripts/supabase-live-rls.sh`
+currently reports ot-committee with **23 WARNs** — exactly these 23 tables
+("lets every signed-in login write"). No FAILs, because the policies are
+`to authenticated` rather than `anon`. The feedback kit's own policies already
+read clean. After 0027 reaches `public`, ot-committee should come back **PASS**.
+
+### What is NOT done
+
+- **`public` is untouched** — still 23 `using (true)` policies, confirmed by
+  query. Nothing merged, nothing deployed, no rollback needed.
+- The `dev` schema is left in the **closed** state, which is the rehearsal
+  position for applying to `public`.
+
+### Waiting on Fig
+
+One question: **confirm the `members` exception** — a `SELECT`-only policy (own
+row, or all if admin) rather than no policy, because the feedback kit reads
+`members` as the signed-in person and would otherwise stop working entirely.
+Everything else closes outright.
+
+On a yes, the rest is: back up, apply `0027_..._public.sql`, read-only
+production check, one screenshot, then `supabase-live-rls.sh` to confirm
+ot-committee comes back clean.
+
+---
+
 ## Run 07:56 UTC — Fig's three fixes, and the bubble is LIVE
 
 Fig said yes to going live after three fixes. All three are done, re-shot on
@@ -21,20 +151,44 @@ nine status filters and the action-items screen puts a status dropdown, a
 muddle. `.ev-wrap` (the events calendar) is this app's existing precedent for a
 wide list, so it is an existing width rather than a new number.
 
-**2. The theme toggle "empty box" — it was never empty.** Diagnosed rather than
-guessed: on both `/board` and `/settings/feedback`, in both themes, the SVG is
-present, 16×16 in the DOM, with a computed colour and **no console errors**.
-Captured at 8× it is a perfectly clean moon.
+**2. The theme toggle "empty box".** Two passes at this, and the second one
+found the real cause. Both are written down, because the first answer was wrong
+and acting on it alone would have left the bug in.
 
-It was a **legibility** problem. The glyph is a thin outline — stroke 1.8 on a
-24 viewBox is about **1.2px** once drawn — in `--muted` grey inside a bordered
-box. At normal size that reads as an empty box, which is exactly how Fig saw it.
-Now `--text` instead of `--muted`, and 18px instead of 16.
+**First pass — incomplete.** I measured the toggle on `/board` and
+`/settings/feedback`, both themes: the SVG is present, 16×16 in the DOM, with a
+computed colour and no console errors, and at 8× it is a perfectly clean moon. I
+concluded it was only a **legibility** problem — a ~1.2px outline in `--muted`
+grey inside a bordered box — and changed it to `--text` at 18px. That change is
+worth keeping. It was not the bug.
 
-It is **app-wide**, in the account bar, not anything to do with Feedback — Fig
-simply happened to be looking at that screenshot. And a 1440px full-page
-screenshot cannot evidence an 18px icon either way, so the proof is the account
-bar captured at 4×.
+**What I missed:** I measured *after an 800 ms wait*. The component rendered
+`{theme === null ? <span className="theme-ico" /> : …}` — an **empty span** —
+and `theme` is null for the whole server render and until hydration:
+
+```
+screenshot at   0ms after networkidle -> empty placeholder, no svg   EMPTY BOX
+screenshot at  50ms                   -> svg present                 icon
+```
+
+So the box really **was** empty, for the first ~50 ms of every page load. That
+is also why it appeared on some of my screenshots and not others: the runs that
+shot straight after `networkidle` caught the placeholder; the ones that happened
+to click something first did not. Fig's report was literally accurate; my first
+explanation was not.
+
+**The fix** takes JavaScript out of it. `app/layout.tsx` already sets
+`data-theme` on `<html>` **before first paint**, so the stylesheet knows the
+answer without waiting for anything. Both the moon and the sun are now always in
+the markup and three CSS rules hide one. No state in the render path, nothing to
+hydrate, and no window in which it is blank. The label is static for the same
+reason — one that depended on `theme` would read wrongly until hydration.
+
+Verified at 0 ms, 50 ms and 800 ms in both themes: **exactly one icon shown,
+never a placeholder** — moon in light, sun in dark.
+
+It is **app-wide**, in the account bar, nothing to do with Feedback — Fig simply
+happened to be looking at that screenshot.
 
 **3. The wording.** "client phone numbers or emails" → **"anyone's phone number
 or email"**. This app has members of the CC Nashville OT Committee, not clients,

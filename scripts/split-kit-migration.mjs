@@ -94,6 +94,9 @@ const KIT_OBJECTS = [
   'v_feedback_fix_proofs',
   // this app's own, referenced by the kit's foreign keys and its three answers
   'members',
+  // migration 0027's two helpers, which the members policy calls
+  'app_current_member_id',
+  'app_current_member_is_admin',
 ].sort((a, b) => b.length - a.length);
 
 const CATALOGUE_KEYS = ['table_schema', 'schemaname', 'nspname'];
@@ -141,6 +144,20 @@ function rewrite(sql, schema, source) {
     unknown.add(whole);
     return whole;
   });
+
+  // A `public.` that the rule above did not even LOOK at, because what follows
+  // the dot is not an identifier — `format('drop policy %I on public.%I', …)`
+  // is the real case, and it is the dangerous one: the rewrite silently skips
+  // it, so the `dev` file carries dynamic SQL that names PRODUCTION. Caught the
+  // first time it was written, in migration 0027, by reading the output rather
+  // than trusting the counter. Now it is the script's job.
+  // Scanned with `--` comments stripped: this file's own prose quotes the bad
+  // shape when explaining it, and a check that cannot tell a comment from code
+  // refuses the very migration that documents the fix.
+  const code = sql.replace(/--[^\n]*/g, '');
+  for (const m of code.matchAll(/\bpublic\.(?![A-Za-z_])./g)) {
+    unknown.add(`${m[0]}  <- not an identifier after the dot; this is invisible to the rewrite`);
+  }
 
   if (unknown.size) {
     throw new Error(

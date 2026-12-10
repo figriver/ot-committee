@@ -1391,6 +1391,24 @@ a {
   height: 18px;
   display: block;
 }
+/* WHICH GLYPH IS SHOWN IS DECIDED HERE, NOT IN JAVASCRIPT.
+   components/theme-toggle.tsx renders BOTH the moon and the sun, always, and
+   these three rules hide one. That is what killed the "empty box": the
+   component used to render an empty placeholder span until its effect ran, so
+   for roughly the first 50ms of every page load the button really was blank.
+   The inline script in app/layout.tsx sets data-theme on <html> before first
+   paint, so the stylesheet already knows the answer and nothing has to wait for
+   hydration.
+   The moon shows in light and the sun in dark — each is what you switch TO. */
+.theme-ico-sun {
+  display: none;
+}
+:root[data-theme='dark'] .theme-ico-sun {
+  display: block;
+}
+:root[data-theme='dark'] .theme-ico-moon {
+  display: none;
+}
 
 /* ---- Members screen ---- */
 .members-wrap {
