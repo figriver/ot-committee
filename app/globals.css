@@ -7848,3 +7848,45 @@ textarea.invite-input {
   border: 0;
   cursor: pointer;
 }
+
+/* ---- Feedback kit colours (fig-standards/kit/feedback) --------------------
+   The kit's CSS names no colour of its own; these six point it at this app's
+   tokens. CHECK THE NAMES ON THE RIGHT ARE REAL TOKENS IN THIS APP — an
+   undefined token makes the browser throw the declaration away, and the panel
+   goes transparent rather than the wrong colour.
+   The kit's own stylesheet is app/_feedback/feedback.css. Import it from the signed-in
+   layout, next to where FeedbackMount is mounted.
+
+   TWO CORRECTIONS TO THE INSTALLER'S DRAFT, both for the reason the warning
+   above gives:
+
+   1. It wrote `var(--dim, …)`, and THIS APP HAS NO `--dim`. Its secondary-text
+      token is `--muted` (see the DESIGN TOKENS block at the top of this file).
+      Left as generated, every small grey word in the panel would have come from
+      the hard-coded fallback instead of the palette. Each of the six now names
+      a token this file really defines, fallbacks kept.
+
+   2. The dark half is `var()` too, not the installer's hard-coded zinc greys.
+      Those greys are a different palette: #18181b against this app's dark
+      `--surface-raised` of #1c2027, so the panel would have read as a
+      near-black card floating on a lighter one. Because every token on the
+      right is itself redefined under :root[data-theme='dark'] above, the light
+      block alone would already theme correctly — the dark block is kept anyway,
+      with DARK fallbacks, so that if a token is ever renamed the panel fails to
+      a dark colour in a dark app rather than to a white one. */
+:root {
+  --fk-surface: var(--surface-raised, #ffffff);
+  --fk-ink: var(--text, #1c2029);
+  --fk-dim: var(--muted, #666d79);
+  --fk-line: var(--border, #e8eaee);
+  --fk-accent: var(--accent, #3a63d0);
+  --fk-shadow: var(--shadow-lg, 0 8px 28px rgba(16, 19, 26, 0.12));
+}
+:root[data-theme='dark'] {
+  --fk-surface: var(--surface-raised, #1c2027);
+  --fk-ink: var(--text, #e3e6ec);
+  --fk-dim: var(--muted, #98a0ac);
+  --fk-line: var(--border, #262b33);
+  --fk-accent: var(--accent, #6a91ee);
+  --fk-shadow: var(--shadow-lg, 0 8px 28px rgba(0, 0, 0, 0.5));
+}

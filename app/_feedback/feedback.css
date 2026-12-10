@@ -1,0 +1,661 @@
+/* The shared feedback kit — layout and shape only.
+   fig-standards/kit/feedback/css/feedback.css
+
+   THERE IS NOT ONE COLOUR IN THIS FILE. Every colour is one of six variables
+   that the app points at its own tokens, light and dark, in the block
+   install.sh writes (see css/tokens.example.css):
+
+     --fk-surface   a solid face for the floating panel
+     --fk-ink       the words
+     --fk-dim       the small grey words
+     --fk-line      borders
+     --fk-accent    focus and hover
+     --fk-shadow    the pop shadow that lifts it off the page
+
+   The fallbacks below are the one exception, and they are deliberately plain:
+   if the mapping block is missing the kit must still be READABLE rather than
+   invisible. The Tracker's own panel was invisible for a day in November
+   because its CSS named a token that app had never defined — an undefined
+   token makes the browser throw the whole declaration away, so the panel had
+   no background at all rather than a wrong one. Every var() here carries a
+   fallback for exactly that reason.
+
+   Every class starts fk-. The kit brings its own layout so it looks the same
+   in nine apps whose card and badge styles have nothing in common; the colours
+   are the app's. Nothing here styles a bare element, so dropping this file into
+   a Tailwind app changes nothing outside the kit. */
+
+/* The bubble and the panel ------------------------------------------------- */
+
+.fk-bubble {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 16px;
+  border-radius: 999px;
+  border: 1px solid var(--fk-line, #d4d4d8);
+  background: var(--fk-surface, #ffffff);
+  color: var(--fk-ink, #18181b);
+  box-shadow: var(--fk-shadow, 0 6px 24px rgb(0 0 0 / 18%));
+  cursor: pointer;
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.2;
+}
+
+.fk-bubble:hover,
+.fk-bubble:focus-visible {
+  border-color: var(--fk-accent, #2563eb);
+}
+
+.fk-panel {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 41;
+  width: min(420px, calc(100vw - 40px));
+  max-height: min(80vh, 760px);
+  overflow-y: auto;
+  padding: 18px 20px 20px;
+  border-radius: 12px;
+  border: 1px solid var(--fk-line, #d4d4d8);
+  background: var(--fk-surface, #ffffff);
+  color: var(--fk-ink, #18181b);
+  box-shadow: var(--fk-shadow, 0 6px 24px rgb(0 0 0 / 18%));
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.fk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+/* The form inside the panel, and on the owners' screen --------------------- */
+
+.fk-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.fk-field {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+
+.fk-field legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 600;
+}
+
+.fk-choices {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.fk-tick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  flex: 1 1 150px;
+  padding: 8px 10px;
+  border: 1px solid var(--fk-line, #d4d4d8);
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.fk-tick:focus-within {
+  border-color: var(--fk-accent, #2563eb);
+}
+
+.fk-tick-word {
+  font-weight: 600;
+}
+
+/* A hint under the word, rather than beside it. */
+.fk-tick .fk-sub {
+  display: block;
+  width: 100%;
+}
+
+.fk-label {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-weight: 600;
+  min-width: 0;
+}
+
+.fk-label textarea,
+.fk-label select,
+.fk-label input[type='file'] {
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-weight: 400;
+  color: var(--fk-ink, #18181b);
+  background: var(--fk-surface, #ffffff);
+  border: 1px solid var(--fk-line, #d4d4d8);
+  border-radius: 8px;
+  padding: 8px 10px;
+}
+
+.fk-label textarea {
+  resize: vertical;
+}
+
+.fk-label textarea:focus-visible,
+.fk-label select:focus-visible {
+  outline: 2px solid var(--fk-accent, #2563eb);
+  outline-offset: 1px;
+}
+
+.fk-button {
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--fk-accent, #2563eb);
+  background: var(--fk-accent, #2563eb);
+  color: var(--fk-surface, #ffffff);
+  cursor: pointer;
+}
+
+.fk-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The quiet one: same shape, the app's own face rather than the accent. */
+.fk-button.fk-quiet {
+  background: transparent;
+  color: var(--fk-ink, #18181b);
+  border-color: var(--fk-line, #d4d4d8);
+}
+
+.fk-button.fk-quiet:hover,
+.fk-button:focus-visible {
+  border-color: var(--fk-accent, #2563eb);
+}
+
+.fk-button.fk-small {
+  font-size: 13px;
+  padding: 5px 10px;
+}
+
+.fk-row-form {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+/* Small words -------------------------------------------------------------- */
+
+.fk-sub,
+.fk-note,
+.fk-lede,
+.fk-dim-text {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--fk-dim, #52525b);
+}
+
+.fk-note {
+  margin: 0;
+}
+
+.fk-note strong {
+  color: var(--fk-ink, #18181b);
+}
+
+.fk-notice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--fk-line, #d4d4d8);
+  font-size: 13px;
+}
+
+/* Right and wrong are said in words as well as in a border colour, so the two
+   are not told apart by colour alone. */
+.fk-notice.fk-done {
+  border-color: var(--fk-accent, #2563eb);
+}
+
+.fk-notice.fk-error {
+  border-width: 2px;
+}
+
+/* The picture -------------------------------------------------------------- */
+
+.fk-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+  margin-top: 12px;
+}
+
+.fk-preview img {
+  max-width: 100%;
+  height: auto;
+  border-radius: 8px;
+  border: 1px solid var(--fk-line, #d4d4d8);
+}
+
+/* The two screens ---------------------------------------------------------- */
+
+.fk-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  color: var(--fk-ink, #18181b);
+}
+
+.fk-page-head h1 {
+  margin: 0 0 4px;
+  font-size: 22px;
+}
+
+.fk-card {
+  border: 1px solid var(--fk-line, #d4d4d8);
+  border-radius: 12px;
+  padding: 16px 18px;
+  background: var(--fk-surface, #ffffff);
+}
+
+.fk-card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+
+.fk-card-head h2 {
+  margin: 0;
+  font-size: 17px;
+}
+
+.fk-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+
+.fk-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fk-tab {
+  display: inline-block;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--fk-line, #d4d4d8);
+  font-size: 13px;
+  text-decoration: none;
+  color: var(--fk-ink, #18181b);
+}
+
+.fk-tab.fk-on {
+  border-color: var(--fk-accent, #2563eb);
+  font-weight: 600;
+}
+
+.fk-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.fk-list > li {
+  border-top: 1px solid var(--fk-line, #d4d4d8);
+  padding: 10px 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fk-list > li:first-child {
+  border-top: 0;
+}
+
+.fk-list-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-decoration: none;
+  color: inherit;
+}
+
+.fk-list-link:hover .fk-list-name {
+  text-decoration: underline;
+}
+
+.fk-list-name {
+  flex: 1 1 240px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The list's small line goes on its own row under the name. */
+.fk-list > li .fk-sub,
+.fk-list-link .fk-sub {
+  flex: 1 1 100%;
+}
+
+.fk-badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--fk-line, #d4d4d8);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+/* A status is told apart by its word first. The border only ever agrees with
+   the word; it never carries the meaning on its own. */
+.fk-badge.fk-status-new {
+  border-color: var(--fk-accent, #2563eb);
+  font-weight: 600;
+}
+
+.fk-badge.fk-status-planned {
+  border-style: dashed;
+}
+
+.fk-badge.fk-status-fixed,
+.fk-badge.fk-status-wont_do {
+  color: var(--fk-dim, #52525b);
+}
+
+/* A note's own words, kept as the person typed them — line breaks included,
+   because a bug report is usually a list and reflowing it into one paragraph
+   throws the steps away. */
+.fk-body {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0 0 16px;
+}
+
+.fk-facts {
+  display: grid;
+  grid-template-columns: minmax(120px, auto) 1fr;
+  gap: 6px 16px;
+  margin: 0;
+  font-size: 14px;
+}
+
+.fk-facts dt {
+  font-weight: 600;
+  color: var(--fk-dim, #52525b);
+}
+
+.fk-facts dd {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The browser string. It is the one thing on that screen nobody reads as
+   words, so it is allowed to be small and to break anywhere. */
+.fk-agent {
+  font-size: 12px;
+  color: var(--fk-dim, #52525b);
+  overflow-wrap: anywhere;
+}
+
+/* On a phone the panel takes the width it needs and sits on the bottom. */
+@media (max-width: 480px) {
+  .fk-panel {
+    right: 10px;
+    left: 10px;
+    bottom: 10px;
+    width: auto;
+  }
+
+  .fk-bubble {
+    right: 12px;
+    bottom: 12px;
+  }
+
+  .fk-facts {
+    grid-template-columns: 1fr;
+    gap: 2px 0;
+  }
+
+  .fk-facts dd {
+    margin-bottom: 8px;
+  }
+}
+
+/* Somebody who has asked for less movement gets none. */
+@media (prefers-reduced-motion: reduce) {
+  .fk-bubble,
+  .fk-panel {
+    transition: none;
+  }
+}
+
+/* ===========================================================================
+   v2 — the loop: the action-items list, the call list, threads and fix proof.
+   Everything here reads the same six variables as the rest of the kit, so an
+   app that set them for v1 gets these screens in its own colours with nothing
+   further to do. No colour is named outright.
+   =========================================================================== */
+
+/* Text only a screen reader gets. The chips on an item are spaced by a gap,
+   which spaces them on screen and leaves the TEXT run together — "In-appBugDoing"
+   is what a screen reader says and what a copy-paste gives you. A separator
+   nobody can see fixes the words and changes nothing visually. */
+.fk-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.fk-items {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.fk-item {
+  border: 1px solid var(--fk-line, #e4e4e7);
+  border-radius: 10px;
+  background: var(--fk-surface, #fff);
+  padding: 12px 14px;
+}
+
+.fk-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.fk-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.fk-badge.fk-source {
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 10px;
+}
+
+.fk-badge.fk-ready {
+  border-color: var(--fk-accent, #2563eb);
+  font-weight: 600;
+}
+
+/* The standard's seven words. `planned` and `wont_do` are already dressed by
+   v1 above, because they are words in both vocabularies. A status the screen
+   cannot read falls to `fk-status-unreadable`, which is deliberately plain:
+   it must look like a problem, not like a state. */
+.fk-badge.fk-status-open {
+  border-color: var(--fk-accent, #2563eb);
+  font-weight: 600;
+}
+
+.fk-badge.fk-status-doing {
+  border-color: var(--fk-accent, #2563eb);
+}
+
+.fk-badge.fk-status-done,
+.fk-badge.fk-status-handled_another_way,
+.fk-badge.fk-status-cant_reproduce {
+  color: var(--fk-dim, #52525b);
+}
+
+.fk-said {
+  color: var(--fk-ink, #18181b);
+}
+
+/* --- the fix, as the room sees it ---------------------------------------- */
+
+.fk-proof {
+  margin-top: 10px;
+  border: 1px solid var(--fk-line, #e4e4e7);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.fk-shots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.fk-shots img {
+  height: 110px;
+  width: auto;
+  border: 1px solid var(--fk-line, #e4e4e7);
+  border-radius: 8px;
+  object-fit: cover;
+  display: block;
+}
+
+/* --- the thread ----------------------------------------------------------- */
+
+.fk-thread-wrap {
+  margin-top: 10px;
+}
+
+.fk-thread-wrap > summary {
+  cursor: pointer;
+}
+
+.fk-thread {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+/* What somebody said. */
+.fk-reply {
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: color-mix(in srgb, var(--fk-line, #e4e4e7) 35%, transparent);
+}
+
+/* What the system recorded. Never dressed like a reply: it is the record of
+   what happened, not something anybody typed. */
+.fk-system-line {
+  color: var(--fk-dim, #52525b);
+  font-size: 12px;
+}
+
+.fk-inline-form {
+  display: inline;
+}
+
+/* A button that reads as a link, for "Take it off" sitting inside a sentence. */
+.fk-linkish {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* --- recording a fix ------------------------------------------------------ */
+
+.fk-fixform {
+  margin-top: 10px;
+  border: 1px solid var(--fk-line, #e4e4e7);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.fk-field-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.fk-field-row > input[type='url'],
+.fk-field-row > input[type='text'],
+.fk-field-row > input:not([type]) {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+/* The verdict that ends a review. The word carries it; the weight only agrees. */
+.fk-button.fk-good {
+  font-weight: 600;
+}
+
+/* --- what is waiting on a migration --------------------------------------- */
+
+.fk-notice.fk-waiting {
+  border-color: var(--fk-accent, #2563eb);
+}
+
+.fk-notice-head {
+  font-weight: 600;
+  margin: 0 0 4px;
+}

@@ -75,7 +75,21 @@ insert into dev.members (id, name, email, role, status) values
   ('11111111-1111-4111-8111-111111111111', 'Ann Example',   'ann@example.com',   'member', 'active'),
   ('22222222-2222-4222-8222-222222222222', 'Bo Sample',     'bo@example.com',    'member', 'active'),
   ('33333333-3333-4333-8333-333333333333', 'Cy Testerson',  'cy@example.com',    'member', 'invited'),
-  ('44444444-4444-4444-8444-444444444444', 'Dev Admin',     'michael@figriverconsulting.com', 'admin', 'invited');
+  ('44444444-4444-4444-8444-444444444444', 'Dev Admin',     'michael@figriverconsulting.com', 'admin', 'invited'),
+  -- A SECOND, FABRICATED ADMIN, added 2026-12-10 with the feedback kit.
+  --
+  -- Until now the only admin in `dev` was michael@figriverconsulting.com — a
+  -- REAL address. Any done-check that has to be run as an admin had to sign in
+  -- as it, and the account bar prints the signed-in email on every screen, so
+  -- every admin screenshot carried Fig's address into docs/screens/ and into
+  -- the run report. The feedback kit needs an admin AND a non-admin side by
+  -- side (fig-standards kit/feedback/CHECKS.md section A), so it needs two
+  -- sign-ins in one proof and that would have been two screenshots of it.
+  --
+  -- This row is the admin those checks use. Fabricated, @example.com, and it
+  -- exists only in `dev` — `public` has its own three real admins and none of
+  -- this touches them.
+  ('55555555-5555-4555-8555-555555555555', 'Dee Proof',     'dee@example.com',   'admin',  'active');
 
 -- ---------------------------------------------------------------------------
 -- 3. Put the demo people on posts (department heads of Division 4 Production)
