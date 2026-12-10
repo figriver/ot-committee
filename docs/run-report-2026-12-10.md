@@ -1,5 +1,105 @@
 # Run report — 2026-12-10 — ot-committee
 
+## Run 23:05 UTC — "About this page", the strip at the head of each page
+
+Fig's third yes. Branch **`feat/about-this-page`** off `main` at `dc20c2b`,
+commit **`4bde916`**. **Not merged, not deployed.** No migration.
+
+Fig, 2026-12-09: *"The tour should really be like a heading document on each
+page. Like, this is what you do here. This is how you use it. Here's the
+article that goes with it, and here's the tour that walks you through."*
+
+### What it is
+
+A strip at the head of every page, under that page's own sub-nav:
+
+1. **About this page** — the page's one-sentence summary.
+2. **How to use it** — the tour's stops, as numbered steps.
+3. **Read the guide** — opens that page's article in the Help panel.
+4. **▸ Take the tour** — starts that page's tour.
+5. **▴ Hide** — folds it to one line, for that page, in that browser. The one
+   line still carries the summary and both buttons.
+
+**Nothing is typed twice.** Every word comes from the same `lib/manual.ts`
+entry the Help panel and the tour already read — asserted, not asserted-by-eye:
+the strip's summary is compared against `MANUAL`, and its steps are counted
+against the tour's stops and checked to open with the stop's own title.
+
+### Two decisions inside it
+
+**It is rendered by each page, not by the account bar.** The account bar would
+have been one line of code, but it would have put the strip *between* the nav
+and that page's sub-nav tabs, which reads as a wedge in the middle of the
+navigation. Rendered by the page, it lands under the tabs and above the page's
+own heading, which is where a heading document belongs. The cost is 18 page
+edits, so the build check now **fails when a page does not render it** — proved
+by taking it off Wins:
+
+```
+Pages with no "About this page" strip:
+  - wins: app/wins/page.tsx does not render <PageIntro />
+```
+
+**No audience check in the component, deliberately.** The strip is drawn by the
+page, and the page has already run its own `requireMember()` / `requireAdmin()`.
+A member cannot see the Settings strip because a member cannot see Settings.
+
+One related fix went in with it: `manualFor()` now answers **null**, not the
+Settings article, for a page declared in `NOT_IN_MANUAL`. The kit's owner
+screens sit under `/settings`, and handing their reader the Settings article
+would have been worse than the panel's honest "this page has no article of its
+own yet".
+
+### Proved on dev
+
+`DB_SCHEMA=dev`, fabricated members only, light and dark, plus a phone pass.
+
+```
+PASS  folded stays folded on the next visit
+PASS  …and only on that page: Enter is still open
+PASS  Read the guide opens that page's article        (got "Org Board")
+PASS  Take the tour starts the stops                  (ring drawn)
+PASS  …and still nothing covers the page              (no overlay)
+PASS  the strip prints the manual summary             (character for character)
+PASS  …and one step per tour stop                     (3 for 3)
+PASS  …in the tour's own words
+PASS  a division has no strip                         (0 on /board/4)
+PASS  phone: no horizontal overflow                   (0px, open)
+PASS  phone, folded: no horizontal overflow           (0px)
+PASS  all 18 pages draw the strip                     (none missing)
+```
+
+`npm test` clean, `npm run typecheck` clean, `npm run build` **exit 0**.
+
+### Screenshots
+
+| | Light | Dark |
+|---|---|---|
+| My Stats, open | [light](screens/2026-12-10-about-strip-mystats-open-light.png) | [dark](screens/2026-12-10-about-strip-mystats-open-dark.png) |
+| My Stats, folded to one line | [light](screens/2026-12-10-about-strip-mystats-folded-light.png) | [dark](screens/2026-12-10-about-strip-mystats-folded-dark.png) |
+| Events, open (its own steps) | [light](screens/2026-12-10-about-strip-events-open-light.png) | [dark](screens/2026-12-10-about-strip-events-open-dark.png) |
+| Take the tour, from the strip | [light](screens/2026-12-10-about-strip-board-tour-light.png) | |
+
+Phone (375px): [open](screens/2026-12-10-about-strip-phone-open-light.png) ·
+[folded](screens/2026-12-10-about-strip-phone-folded-light.png).
+
+### Worth your eye before it goes live
+
+- **On a phone the open strip fills most of the first screen** (three steps is
+  a lot at 375px). It is open once per page and then one line for good, which
+  is what the standard asks for — but if you would rather it started folded on
+  a phone, that is one media query.
+- The help article for Help was updated in the same commit, because the strip
+  changes how the help system works. That is the rule the repo now carries.
+
+### Not done
+
+Nothing is merged and nothing is deployed from this branch. Production is
+`dpl_5wDucn7zBVKZtjmm3fTb9Zppjxb4` (`53323ef`), which is the help system
+**without** the strip.
+
+---
+
 ## Run 22:45 UTC — help and tours are LIVE on production
 
 Fig: *"Yes to all three"* (22:18 UTC). Merged, deployed, checked read-only.
