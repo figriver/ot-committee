@@ -12,7 +12,7 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 | 1c | Name the signups-disabled refusal | Done | **Live**: merged as fe1c62a, deployed `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7`. Fig confirmed the both-cases wording stays. |
 | 1d | Create the auth user when a member is invited | Done | Backfill applied to production (13 accounts, nobody emailed), merged as d31cc40, deployed `dpl_8itREykmDnhSKDGKv9fy8sM4G72y`. Members with no account: 14 → 1. |
 | 1e | The one unusable member address | Waiting on Fig | Member `351be482-6d80-4701-af71-c93558752b11` has an address with no dot in the domain, so it was skipped. Fig is sending the real one; correct it in Settings > Members, then re-run the backfill dry run for that one row. |
-| 1f | **The shared feedback bubble (UX standards, step 1)** | **Done — LIVE** | fig-standards `kit/feedback` v2, `--no-pictures`. Merged `51483c5`, deployed **`dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`**. 0024/0025/0026 applied to **both** schemas (one file per schema); `dev` and `public` verified identical. Fig's three fixes in `1942f02`. Found and fixed a kit v2 defect that made the bubble unable to send under RLS (0026). Production check read-only, `public.members` fingerprint unchanged, no test notes on production. `docs/run-report-2026-12-10.md`. |
+| 1f | **The shared feedback bubble (UX standards, step 1)** | **Done — LIVE** | fig-standards `kit/feedback` v2, `--no-pictures`. Merged `51483c5`, deployed `dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`, then re-deployed **`dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q`** (`11ca23c`) with the theme toggle's real fix. 0024/0025/0026 applied to **both** schemas (one file per schema); `dev` and `public` verified identical. Fig's three fixes in `1942f02`. Found and fixed a kit v2 defect that made the bubble unable to send under RLS (0026). Production check read-only, `public.members` fingerprint unchanged, no test notes on production. `docs/run-report-2026-12-10.md`. |
 | 1g | Tighten RLS on the app's own tables | **Needs decision** | **Found 2026-12-10, pre-existing and not the kit's.** Every table since 0001 carries `<table>_authenticated_all for all to authenticated using (true)`, so any signed-in member can read and write any table — including their own `members.role` — straight from a browser with the public anon key. Proved on `dev` and put back. The app would not notice a fix (it reads through the service role), but this is a live change to every table in both schemas and needs Fig's decision. Built and proved on **`dev` only** as 0027 (+ a rehearsed rollback): 23 `using(true)` policies → 0, self-promotion refused, every page fine as member and admin, the feedback kit still working. **Stopped before `public`** because the check Fig asked for found that the feedback kit reads `members` through the cookie client, so `members` needs a narrow SELECT-only policy rather than none. One question on the board. |
 | 1h | Make `npm run lint` able to pass | Queued | **Pre-existing**, found at pre-flight 2026-12-10. No ESLint config and no ESLint dependency, so `next lint` opens an interactive setup prompt and never returns. `build` and `typecheck` both pass. Adds a dependency, so it needs Fig's go-ahead. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
@@ -185,8 +185,8 @@ production**.
 Rollback, if it is ever needed:
 
 ```
-deploy : dpl_8itREykmDnhSKDGKv9fy8sM4G72y (d31cc40), then
-         dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7 (fe1c62a)
+deploy : dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv (51483c5), then
+         dpl_8itREykmDnhSKDGKv9fy8sM4G72y (d31cc40)
 schema : 0025_feedback_action_items_rollback_public.sql
          (rehearsed on dev inside an aborted transaction: it refuses, naming the
           rows, when a note sits on doing / handled_another_way / cant_reproduce,

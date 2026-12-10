@@ -205,8 +205,9 @@ changes; the first is in `feedback-mount.tsx`.
 | | |
 |---|---|
 | Merge | `51483c5` on `main`, pushed |
-| Deploy | **`dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`** (commit `51483c5`) |
-| Rollback | `dpl_8itREykmDnhSKDGKv9fy8sM4G72y` (`d31cc40`), then `dpl_GTSZCLjJQVq12XioQdzdf8Edm5M7` (`fe1c62a`) |
+| Deploy | `dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv` (commit `51483c5`) |
+| **Re-deployed** | **`dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q`** (commit `11ca23c`) — the toggle's *real* fix (below) landed after the first deploy, so production had the half-fix. Code only; the 0027 SQL is committed but **not applied** and does not execute on deploy. |
+| Rollback | `dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv` (`51483c5`), then `dpl_8itREykmDnhSKDGKv9fy8sM4G72y` (`d31cc40`) |
 | Backup | `~/backups/ot-committee/pre-feedback-kit-public-2026-12-10T0756Z.md` |
 
 **The backup, measured not assumed.** `public` held **0** feedback tables/views
@@ -277,7 +278,11 @@ Feedback" is in the nav, the kit's screens render with the new shell — and sho
 state.
 
 - [**PRODUCTION — the bubble, live**](screens/2026-12-10-PRODUCTION-feedback-light.png)
-  · [dark](screens/2026-12-10-PRODUCTION-feedback-dark.png)
+  · [dark](screens/2026-12-10-PRODUCTION-feedback-dark.png) — retaken after the
+  re-deploy, and the toggle is measured **at 0 ms**, the exact timing that caught
+  the empty box: *in markup 2, shown 1 (moon / sun), placeholder=false*. The
+  second production check left `public.members` on the same fingerprint
+  `49e887cf…`, 0 feedback notes, and its 23 policies untouched.
 - The account bar at 4×, showing the toggle fix:
   [light](screens/2026-12-10-theme-toggle-light.png) ·
   [dark](screens/2026-12-10-theme-toggle-dark.png)
