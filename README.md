@@ -12,6 +12,17 @@ Auth is **not** in this slice (1b adds the magic-link gate). The board is open
 locally. RLS is enabled on every table; all DB access is server-side with the
 service-role key.
 
+> **Since migration 0027 (2026-12-10), RLS actually decides something.** That
+> sentence above used to be only half true: RLS was *enabled* everywhere, but
+> every table also carried `using (true)` for `authenticated`, so any signed-in
+> member could read and write all of it straight from a browser. Those 23
+> policies are gone. A new table gets **no policy** unless something genuinely
+> reads it as the signed-in person — the app reads through the service role,
+> which bypasses RLS. The deliberate exceptions are `members` (SELECT-only: own
+> row, or all if admin, because the feedback kit resolves identity through it;
+> writable by nobody over the API) and the `feedback_*` tables, which carry the
+> kit's own policies. See **Two ways a migration covers both schemas** below.
+
 ## Setup
 
 1. **Apply the database migrations** (they are NOT applied automatically). In the

@@ -13,7 +13,7 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 | 1d | Create the auth user when a member is invited | Done | Backfill applied to production (13 accounts, nobody emailed), merged as d31cc40, deployed `dpl_8itREykmDnhSKDGKv9fy8sM4G72y`. Members with no account: 14 → 1. |
 | 1e | The one unusable member address | Waiting on Fig | Member `351be482-6d80-4701-af71-c93558752b11` has an address with no dot in the domain, so it was skipped. Fig is sending the real one; correct it in Settings > Members, then re-run the backfill dry run for that one row. |
 | 1f | **The shared feedback bubble (UX standards, step 1)** | **Done — LIVE** | fig-standards `kit/feedback` v2, `--no-pictures`. Merged `51483c5`, deployed `dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`, then re-deployed **`dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q`** (`11ca23c`) with the theme toggle's real fix. 0024/0025/0026 applied to **both** schemas (one file per schema); `dev` and `public` verified identical. Fig's three fixes in `1942f02`. Found and fixed a kit v2 defect that made the bubble unable to send under RLS (0026). Production check read-only, `public.members` fingerprint unchanged, no test notes on production. `docs/run-report-2026-12-10.md`. |
-| 1g | Tighten RLS on the app's own tables | **Needs decision** | **Found 2026-12-10, pre-existing and not the kit's.** Every table since 0001 carries `<table>_authenticated_all for all to authenticated using (true)`, so any signed-in member can read and write any table — including their own `members.role` — straight from a browser with the public anon key. Proved on `dev` and put back. The app would not notice a fix (it reads through the service role), but this is a live change to every table in both schemas and needs Fig's decision. Built and proved on **`dev` only** as 0027 (+ a rehearsed rollback): 23 `using(true)` policies → 0, self-promotion refused, every page fine as member and admin, the feedback kit still working. **Stopped before `public`** because the check Fig asked for found that the feedback kit reads `members` through the cookie client, so `members` needs a narrow SELECT-only policy rather than none. One question on the board. |
+| 1g | Tighten RLS on the app's own tables | **Done — LIVE** | **Found 2026-12-10, pre-existing and not the kit's.** Every table since 0001 carries `<table>_authenticated_all for all to authenticated using (true)`, so any signed-in member can read and write any table — including their own `members.role` — straight from a browser with the public anon key. Proved on `dev` and put back. The app would not notice a fix (it reads through the service role), but this is a live change to every table in both schemas and needs Fig's decision. Built and proved on **`dev` only** as 0027 (+ a rehearsed rollback): 23 `using(true)` policies → 0, self-promotion refused, every page fine as member and admin, the feedback kit still working. **Stopped before `public`** because the check Fig asked for found that the feedback kit reads `members` through the cookie client, so `members` needs a narrow SELECT-only policy rather than none. Fig said yes (2026-12-10 17:19). **0027 applied to both schemas.** 23 `using(true)` policies → 0; `members` read-only (own row, or all if admin) and writable by nobody over the API; the self-promotion probed on production answers 0 rows changed with `public.members` unchanged. All 10 signed-in pages still render real content (counted, not just 200s). `supabase-live-rls.sh`: ot-committee **PASS**, was 23 WARN. |
 | 1h | Make `npm run lint` able to pass | Queued | **Pre-existing**, found at pre-flight 2026-12-10. No ESLint config and no ESLint dependency, so `next lint` opens an interactive setup prompt and never returns. `build` and `typecheck` both pass. Adds a dependency, so it needs Fig's go-ahead. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
@@ -205,38 +205,39 @@ Still open, and deliberately not done here:
 
 ## 1g. Close the `using (true)` policies
 
-Built and proved on **`dev` only** on 2026-12-10. `public` is untouched: still
-23 `using (true)` policies. Detail in `docs/run-report-2026-12-10.md`
-(Run 08:30 UTC).
+**Done and LIVE, 2026-12-10.** Migration 0027 is applied to **both** schemas.
+Detail in `docs/run-report-2026-12-10.md` (Run 17:19 UTC).
 
-**The hole.** Every table since migration 0001 carries
+**What the hole was.** Every table since 0001 carried
 `<table>_authenticated_all for all to authenticated using (true) with check
-(true)`. RLS is on and decides nothing, and both schemas are exposed through
-PostgREST with a public anon key — so any signed-in member can read and write
-every table from a browser, including setting their own `members.role` to
-`admin`. Proved on `dev`, and put back.
+(true)` — 23 of them. RLS on, deciding nothing, with both schemas exposed
+through PostgREST and a public anon key. Any signed-in member could read and
+write every table from a browser, including setting their own `members.role` to
+`admin`.
 
-**Waiting on Fig — one question.** The check he asked for (does anything read or
-write these tables through the anon or cookie client?) came back: the app's own
-code is clean — every `.from()` is service-role, the anon/cookie clients do
-`auth.*` only — **but the feedback kit reads `members` as the signed-in person**
-in four places, which is what lets RLS decide who sees whose notes. So `members`
-needs a narrow **SELECT-only** policy (own row, or all if admin) rather than no
-policy, with **no write policy at all**. The other 22 tables close outright.
+**What shipped.** 22 tables lost their policy outright — `authenticated` gets
+nothing, and the app does not notice because it reads through the service role.
+`members` is the exception Fig approved: a **SELECT-only** policy (own row, or
+all of them if admin) and **no write policy at all**. It has to stay readable
+because the feedback kit resolves who is signed in through it; it is now
+unwritable, which is what closes the self-promotion. Two `security definer`
+helpers (`app_current_member_id`, `app_current_member_is_admin`) exist so the
+policy can ask "who is this?" without recursing into itself (42P17).
 
-Once Fig confirms that exception:
+**Proved on production**, as a real signed-in member with the public anon key:
+org-board tables hand back 0 rows, a write to `divisions` changes 0 rows, a
+write to `members` changes 0 rows, and `public.members` is unchanged row for
+row. All 10 signed-in pages still render real content — counted, not just
+status-checked (`/board` 28 cards, `/settings/members` 31 rows).
 
-```
-1. Back up (record the current deploy id; no rows change, policies only).
-2. Apply 0027_close_the_using_true_policies_public.sql
-3. READ-ONLY production check + one screenshot.
-4. SUPABASE_ACCESS_TOKEN=… bash /home/claude-hal/fig-standards/scripts/supabase-live-rls.sh
-   — ot-committee should go from 23 WARN to clean.
+`fig-standards/scripts/supabase-live-rls.sh`: **ot-committee PASS** (was 23
+WARN).
 
-Rollback: 0027_close_the_using_true_policies_rollback_public.sql
-(rehearsed on dev inside an aborted transaction: restores all 23 policies,
- makes members writable again, drops both helpers, leaves the kit alone).
-```
+Rollback: `0027_close_the_using_true_policies_rollback_public.sql` — rehearsed
+on `dev`, and rehearsed again as apply-then-rollback against **production's own
+catalogue** inside an aborted transaction (23 → 0 → 23). Backup of the 23
+original policy definitions:
+`~/backups/ot-committee/pre-0027-public-policies-2026-12-10T1719Z.json`.
 
 ## 2. Paste in the 8 missing report definitions
 

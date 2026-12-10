@@ -1,5 +1,130 @@
 # Run report — 2026-12-10 — ot-committee
 
+## Run 17:19 UTC — the `using (true)` hole is CLOSED on production
+
+Fig: *"Yes — read-only for members, closed everywhere else."*
+
+Migration **0027** is applied to `public`. The live scanner now reports
+**`ot-committee (aduhjzhvppkzjslzovwk): PASS`**, down from 23 warnings.
+
+### Backup
+
+No row of data changes — 0027 only drops and creates policies and adds two
+read-only helper functions. So what was backed up is **the policies
+themselves**, exported exactly as they stood:
+
+```
+~/backups/ot-committee/pre-0027-public-policies-2026-12-10T1719Z.json
+  23 policies, with cmd, roles, USING and WITH CHECK — enough to hand-recreate any one
+~/backups/ot-committee/pre-0027-public-2026-12-10T1719Z.md
+  the written position, including the deploy id and the members fingerprint
+```
+
+### The rollback, run against production's own catalogue
+
+Rehearsed twice. On `dev` earlier; and then — because a rollback that only ever
+ran against `dev` has never met production's real catalogue — **0027 and its
+rollback were run back to back against `public` inside one transaction that was
+aborted**. Nothing was committed; the composed file was checked to contain no
+surviving `commit;` before it was sent.
+
+| | using(true) | members policy | helper fn | kit policies |
+|---|---|---|---|---|
+| BEFORE | 23 | `members_authenticated_all (ALL)` | — | 9 |
+| AFTER 0027 | **0** | `members_read_own_or_admin (SELECT)` | present | 9 |
+| AFTER ROLLBACK | 23 | `members_authenticated_all (ALL)` | — | 9 |
+
+A clean round trip, then aborted — and `public` was re-read afterwards to
+confirm it was still on 23 with no helper, i.e. that nothing stuck.
+
+### Applied
+
+`0027_close_the_using_true_policies_public.sql`, fence passed. `dev` and
+`public` are now identical:
+
+```
+                 using(true)  members policy                      helpers  kit  rls-off
+dev                        0  members_read_own_or_admin (SELECT)  both       9        0
+public                     0  members_read_own_or_admin (SELECT)  both       9        0
+```
+
+### The production check — read-only, and it counted things rather than trusting a 200
+
+Signed out, every route answers correctly and none 500s.
+
+Signed in, **the real risk was a page going quietly blank**, which a status code
+would not catch. So each page was asked how much it actually rendered:
+
+```
+ok  /board             200  division cards: 28 (need 7),   62,714 chars
+ok  /board/4           200  post boxes: 54 (need 5),       22,467 chars
+ok  /events            200  the calendar: 1,               38,843 chars
+ok  /stats             200  the entry form: 10,            34,021 chars
+ok  /committee         200  the dashboard: 33,             77,633 chars
+ok  /hatting           200  the hat index: 107,            76,547 chars
+ok  /minutes           200  the minutes: 1,                 9,853 chars
+ok  /wins              200  the wins feed: 2,              30,789 chars
+ok  /settings/members  200  the member list: 31,           54,150 chars
+ok  /feedback          200  the feedback screen: 1,         8,806 chars
+
+0 page(s) with a problem
+```
+
+**And the hole itself, probed on production** as a real signed-in member with
+the public anon key — the same thing anyone with a committee login can do from a
+browser console:
+
+```
+divisions / posts / stats / wins / meeting_minutes / events / settings /
+post_holders      -> 0 rows each
+members           -> readable (the one exception the feedback kit needs)
+update divisions  -> 0 rows changed
+update members    -> 0 rows changed   <- the self-promotion, closed
+public.members    -> unchanged, row for row
+```
+
+The write attempts are deliberate, and they are safe: the account is Fig's own
+and the value written is the one it already holds, so even a total failure of
+the policy could not have altered anybody's access. The result is verified
+against the rows afterwards, not inferred from the response.
+
+One probe reported a false failure first time round — `settings` answered
+`42703 undefined_column`, because that table is key/value and has no `id`. That
+was the probe being wrong, not the policy; re-asked by `key`, it returns 0 rows
+like the rest.
+
+### The scanner
+
+```
+before : - ot-committee (aduhjzhvppkzjslzovwk):   23 x WARN "lets every signed-in login write"
+after  : - ot-committee (aduhjzhvppkzjslzovwk): PASS
+```
+
+- [PRODUCTION after 0027](screens/2026-12-10-PRODUCTION-after-rls.png) — `/feedback`
+  again, so there is **no member data on it**: the nav, the toggle, the bubble
+  and the empty state.
+
+### One more fence refinement
+
+The `--public` fence refused the rehearsal at first, because the rollback's own
+**comment** explains the splitter using `'dev.members'::regclass`. Both fences
+now scan with `--` comments stripped, exactly like the splitter does, for the
+same reason: these migrations document the two-schema split in their own prose,
+and what matters is the SQL that runs. Re-tested afterwards — both still refuse
+the wrong file outright (`_dev` on the public path: 18 hits; `_public` on the
+dev path: 24).
+
+### State
+
+| | |
+|---|---|
+| Deploy | unchanged — `dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q` (`11ca23c`). 0027 is SQL only. |
+| Rollback | `0027_close_the_using_true_policies_rollback_public.sql`, rehearsed against production's catalogue |
+| `public` | 0 open policies, `members` read-only, 0 tables with RLS off |
+| Scanner | **PASS** |
+
+---
+
 ## Run 08:30 UTC — closing the `using (true)` hole: proved on dev, STOPPED before public
 
 Fig: *"close the RLS hole right after the bubble is live, before anything else"*
