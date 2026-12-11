@@ -15,7 +15,7 @@ The OT Committee coordination app (Next.js + Supabase + Vercel, live at https://
 | 1f | **The shared feedback bubble (UX standards, step 1)** | **Done — LIVE** | fig-standards `kit/feedback` v2, `--no-pictures`. Merged `51483c5`, deployed `dpl_7vNLLfGg8aySf2WfLD9rdbtGdmSv`, then re-deployed **`dpl_3aEbZTL4ipcYTcCQ1bQG3AM4tU9q`** (`11ca23c`) with the theme toggle's real fix. 0024/0025/0026 applied to **both** schemas (one file per schema); `dev` and `public` verified identical. Fig's three fixes in `1942f02`. Found and fixed a kit v2 defect that made the bubble unable to send under RLS (0026). Production check read-only, `public.members` fingerprint unchanged, no test notes on production. `docs/run-report-2026-12-10.md`. |
 | 1g | Tighten RLS on the app's own tables | **Done — LIVE** | **Found 2026-12-10, pre-existing and not the kit's.** Every table since 0001 carries `<table>_authenticated_all for all to authenticated using (true)`, so any signed-in member can read and write any table — including their own `members.role` — straight from a browser with the public anon key. Proved on `dev` and put back. The app would not notice a fix (it reads through the service role), but this is a live change to every table in both schemas and needs Fig's decision. Built and proved on **`dev` only** as 0027 (+ a rehearsed rollback): 23 `using(true)` policies → 0, self-promotion refused, every page fine as member and admin, the feedback kit still working. **Stopped before `public`** because the check Fig asked for found that the feedback kit reads `members` through the cookie client, so `members` needs a narrow SELECT-only policy rather than none. Fig said yes (2026-12-10 17:19). **0027 applied to both schemas.** 23 `using(true)` policies → 0; `members` read-only (own row, or all if admin) and writable by nobody over the API; the self-promotion probed on production answers 0 rows changed with `public.members` unchanged. All 10 signed-in pages still render real content (counted, not just 200s). `supabase-live-rls.sh`: ot-committee **PASS**, was 23 WARN. |
 | 1i | **In-app help + a guided tour for every page (UX standards, step 2)** | **Done — LIVE** | Fig said yes 2026-12-10 22:18. Merged `53323ef`, deployed **`dpl_5wDucn7zBVKZtjmm3fTb9Zppjxb4`**. One list `lib/manual.ts` (18 pages, 48 tour stops), 18 written articles, Help in the top bar beside Sign out, `/help` index (13 articles as a member, 18 as an admin). `scripts/check-manual.mjs` runs from `prebuild` and as `npm test` and fails the build on a page with no article, an article with no page, a stub, an orphan file, a tour outside 2–4 stops or a stop pointing at words the app no longer has — each proved by breaking it. **No migration.** Production check read-only: `public.members` fingerprint unchanged, all four pages answer with the right article. `docs/run-report-2026-12-10.md` (Runs 22:10 and 22:45 UTC). |
-| 1j | **"About this page" strip (UX standards, step 2b)** | **Needs Fig** | Branch `feat/about-this-page` (`4bde916`), **not merged, not deployed, no migration**. The strip Fig asked for on 2026-12-09: what you do here, how to use it as numbered steps, Read the guide, Take the tour, and Hide — every word from the same `lib/manual.ts` entry the panel and the tour read, asserted rather than eyeballed. Rendered by each page so it sits under that page's sub-nav, and the build check now fails when a page forgets it (proved on Wins). 12 assertions pass on dev, light and dark, 0px overflow at 375px open and folded. Fig to OK going live. `docs/run-report-2026-12-10.md` (Run 23:05 UTC). |
+| 1j | **"About this page" strip (UX standards, step 2b)** | **Done — LIVE** | Fig said yes with two tweaks 2026-12-11 15:52, both in. Merged `c49b783`, deployed **`dpl_J1DjuXznUD6HezpzJPpnTmk21Mtc`**. A phone starts on the one-line form (a person's choice still wins and still sticks per page); the strip sits inside each page's own wrapper so it lines up with the heading below it — measured 0px apart on five pages whose widths run 720 to 1400, with `.ob-introwrap` for the full-bleed board. 26 assertions pass on dev, light, dark and phone. **No migration.** Production check read-only, `public.members` unchanged. `docs/run-report-2026-12-11.md`. |
 | 1h | Make `npm run lint` able to pass | Queued | **Pre-existing**, found at pre-flight 2026-12-10. No ESLint config and no ESLint dependency, so `next lint` opens an interactive setup prompt and never returns. `build` and `typecheck` both pass. Adds a dependency, so it needs Fig's go-ahead. |
 | 2 | Paste in the 8 missing report definitions | Blocked | Needs the official form text from OTC Int (lines 2, 4, 5, 6, 7, 10, 11, 12). Only Fig has it. Comes after step 1. |
 | 3 | Check that dev and public schemas match | Queued | Migrations are run by hand, so drift is possible. Read-only. |
@@ -272,24 +272,30 @@ machine can: `npm test` / `prebuild` → `scripts/check-manual.mjs`.
 
 ## 1j. "About this page", the strip at the head of each page
 
-Branch `feat/about-this-page` off `main` at `dc20c2b`, commit `4bde916`. Detail
-in `docs/run-report-2026-12-10.md` (Run 23:05 UTC).
-
-**What is live: nothing.** Not merged, not deployed, no schema change.
+**Done and LIVE, 2026-12-11.** Merged `c49b783`, deployed
+`dpl_J1DjuXznUD6HezpzJPpnTmk21Mtc`. Detail in `docs/run-report-2026-12-11.md`,
+and the build of it in `docs/run-report-2026-12-10.md` (Run 23:05 UTC).
 
 Fig, 2026-12-09: *"The tour should really be like a heading document on each
 page. Like, this is what you do here. This is how you use it. Here's the
 article that goes with it, and here's the tour that walks you through."*
 
-Open on a first visit, one line once hidden, per page and per browser. Nothing
-is typed twice: the summary, the steps, the article and the tour all come from
-the one manual entry. It is rendered by each page (so it sits under that page's
-sub-nav rather than between the nav and its tabs), and `scripts/check-manual.mjs`
-fails the build when a page does not render it.
+Every page opens with the summary, the tour's stops as numbered steps, **Read
+the guide**, **▸ Take the tour** and **▴ Hide**. Nothing is typed twice — it is
+the same `lib/manual.ts` entry the Help panel and the tour read, asserted
+character for character.
 
-One question for Fig, in the report: on a phone the open strip fills most of
-the first screen. It folds for good after one visit; starting it folded on a
-phone instead is one media query.
+Fig's two tweaks (2026-12-11), both live:
+
+1. **A phone starts on the one line.** A choice still wins and still sticks per
+   page; only an untouched strip lets the screen decide.
+2. **It lines up with the page content**, not the screen edge — the strip sits
+   inside each page's own wrapper and inherits its centred inset (720px on a
+   form, 1400 on the committee board). The org board has no content wrapper, so
+   it gets `.ob-introwrap`, the same inset as its own heading.
+
+`scripts/check-manual.mjs` fails the build when a page does not render the
+strip, proved by taking it off Wins.
 
 ## 2. Paste in the 8 missing report definitions
 
