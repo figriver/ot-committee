@@ -4,6 +4,7 @@ import { listMeetingWeeks } from '@/lib/minutes';
 import { formatWeekEnding } from '@/lib/week';
 import { AccountBar } from '@/components/account-bar';
 import { MeetingSubNav } from '@/components/meeting-subnav';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,7 @@ export default async function MinutesArchive() {
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <MeetingSubNav active="minutes" />
       <div className="mt-wrap">
+        <PageIntro />
         <div className="mt-head">
           <div>
             <h1>Past meetings</h1>

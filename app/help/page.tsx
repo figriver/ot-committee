@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { requireMember } from '@/lib/auth';
 import { AccountBar } from '@/components/account-bar';
 import { manualFor_index, NOT_COVERED_NOTE } from '@/lib/manual';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -25,6 +26,7 @@ export default async function HelpIndexPage() {
     <>
       <AccountBar email={member.email} isAdmin={isAdmin} />
       <div className="hlp-wrap">
+        <PageIntro />
         <div className="hlp-head">
           <div>
             <h1>Help</h1>

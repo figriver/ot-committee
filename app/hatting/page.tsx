@@ -5,6 +5,7 @@ import { listUnattachedHats } from '@/lib/writeups';
 import { HattingSubNav } from '@/components/hatting-subnav';
 import { HatSearch } from '@/components/hat-search';
 import { createUnattachedHat } from '@/app/hatting/post-hat-actions';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +42,7 @@ export default async function PostHatsPage({
     <>
       <HattingSubNav active="posts" />
       <div className="ph-wrap">
+        <PageIntro />
         <header className="ph-head">
           <h1>Post Hats</h1>
           <p className="ph-sub">

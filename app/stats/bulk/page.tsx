@@ -6,6 +6,7 @@ import { getBulkGrid } from '@/lib/bulk';
 import { currentWeekEnding, addDaysISO, formatWeekEnding } from '@/lib/week';
 import { getWeekLock, getLockConfig, describeLock } from '@/lib/lock';
 import { BulkGrid } from '@/components/bulk-grid';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -47,6 +48,7 @@ export default async function BulkStatsPage({
       <AccountBar email={member.email} isAdmin />
       <StatsSubNav active="bulk" isAdmin />
       <div className="bulk-wrap">
+        <PageIntro />
         <div className="bulk-head">
           <div>
             <h1>Bulk stats entry</h1>

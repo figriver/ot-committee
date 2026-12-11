@@ -8,6 +8,7 @@ import { AccountBar } from '@/components/account-bar';
 import { MeetingSubNav } from '@/components/meeting-subnav';
 import { MinutesEditor } from '@/components/minutes-editor';
 import { WinRow } from '@/components/wins-client';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -46,6 +47,7 @@ export default async function MeetingWeekPage({ params }: { params: Promise<{ we
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <MeetingSubNav active="week" />
       <div className="mt-wrap">
+        <PageIntro />
         <div className="mt-head">
           <div>
             <h1>Meeting{isCurrent ? ' — this week' : ''}</h1>

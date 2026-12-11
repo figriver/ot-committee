@@ -8409,3 +8409,165 @@ textarea.invite-input {
     width: auto;
   }
 }
+
+/* ---- "About this page": the strip at the head of each page ----------------
+   Fig, 2026-12-09: "this is what you do here, this is how you use it, here's
+   the article, and here's the tour". Same tokens as the panel and the tour;
+   the words all come from the one manual entry (components/page-intro.tsx).
+
+   IT SITS INSIDE THE PAGE'S OWN WRAPPER (Fig, 2026-12-11), so it takes that
+   page's centred inset and lines up with the heading under it rather than
+   running to the edge of the screen. Every page has a different max-width —
+   720 on a form, 1400 on the committee board — which is exactly why the inset
+   is inherited rather than written down here. So: no horizontal padding, no
+   background of its own, and a hairline underneath to part it from the page. */
+.pi-strip {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  padding: 0 0 var(--space-3);
+  margin: 0 0 var(--space-5);
+}
+.pi-folded {
+  align-items: center;
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+/* The board is a full-bleed tree with no content wrapper, so its strip borrows
+   the inset of `.ob-topbar`, the heading right below it. */
+.ob-introwrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 20px 0;
+}
+.ob-introwrap .pi-strip {
+  margin-bottom: 0;
+}
+.pi-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.pi-title {
+  font-size: var(--text-label);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  margin: 0;
+}
+.pi-summary {
+  font-size: var(--text-body);
+  color: var(--text);
+  margin: var(--space-1) 0 0;
+}
+.pi-howlabel {
+  font-size: var(--text-label);
+  font-weight: 700;
+  color: var(--muted);
+  margin: var(--space-3) 0 var(--space-1);
+}
+.pi-steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-1) var(--space-6);
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-body);
+  color: var(--muted);
+  line-height: 1.5;
+}
+.pi-stepname {
+  font-weight: 600;
+  color: var(--heading);
+}
+.pi-foldedline {
+  font: inherit;
+  font-size: var(--text-body);
+  flex: 1 1 auto;
+  min-width: 0;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: var(--muted);
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pi-foldedline:hover {
+  color: var(--text);
+}
+.pi-label {
+  font-weight: 700;
+  color: var(--heading);
+}
+.pi-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex-shrink: 0;
+}
+.pi-strip:not(.pi-folded) .pi-actions {
+  margin-top: var(--space-3);
+  margin-left: calc(var(--space-2) * -1);
+}
+.pi-action {
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 600;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--link);
+  padding: var(--space-1) var(--space-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pi-action:hover {
+  background: var(--surface-sunken);
+  border-color: var(--border);
+}
+.pi-toggle {
+  font: inherit;
+  font-size: var(--text-label);
+  flex-shrink: 0;
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pi-toggle:hover {
+  background: var(--surface-sunken);
+  color: var(--heading);
+}
+
+@media (max-width: 639px) {
+  /* A phone opens on the one-line form (components/page-intro.tsx), so this is
+     what is usually on screen: the label, as much of the summary as fits, and
+     the chevron that opens it. The two buttons are in the open form. */
+  .pi-folded .pi-foldedline {
+    font-size: var(--text-label);
+  }
+  .pi-folded .pi-actions {
+    display: none;
+  }
+  .ob-introwrap {
+    padding: 12px 14px 0;
+  }
+  .pi-steps {
+    grid-template-columns: 1fr;
+  }
+  .pi-strip:not(.pi-folded) {
+    flex-direction: column;
+    gap: var(--space-2);
+  }
+  .pi-strip:not(.pi-folded) .pi-toggle {
+    align-self: flex-end;
+    margin-top: calc(var(--space-2) * -1);
+  }
+}

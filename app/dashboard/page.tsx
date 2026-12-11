@@ -10,6 +10,7 @@ import { StatGraph } from '@/components/stat-graph';
 import { StatsSubNav } from '@/components/stats-subnav';
 import { CardControls } from '@/components/card-controls';
 import { ControlSelect, RangeSelect } from '@/components/graph-controls';
+import { PageIntro } from '@/components/page-intro';
 
 export const dynamic = 'force-dynamic';
 
@@ -72,6 +73,7 @@ export default async function DashboardPage({
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <StatsSubNav active="my" isAdmin={member.role === 'admin'} />
       <div className="db-wrap">
+        <PageIntro />
         <div className="db-head">
           <div>
             <h1>My Stats</h1>

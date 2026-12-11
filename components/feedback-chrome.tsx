@@ -28,12 +28,27 @@ import { AccountBar } from '@/components/account-bar';
  * page in the app was inset. `.fb-wrap` is defined in app/globals.css beside
  * .set-wrap / .wins-wrap / .ev-wrap, and the note there says why it is 1080.
  */
-export async function FeedbackChrome({ children }: { children: React.ReactNode }) {
+export async function FeedbackChrome({
+  children,
+  intro,
+}: {
+  children: React.ReactNode;
+  /**
+   * The "About this page" strip, for the one kit screen that has an article
+   * (/feedback). It is passed in rather than rendered here because the three
+   * OWNER screens have no article and must not get one by accident. It goes
+   * INSIDE `.fb-wrap`, so it lines up with the screen's own content.
+   */
+  intro?: React.ReactNode;
+}) {
   const member = await requireMember();
   return (
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
-      <div className="fb-wrap">{children}</div>
+      <div className="fb-wrap">
+        {intro}
+        {children}
+      </div>
     </>
   );
 }
