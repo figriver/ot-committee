@@ -21,8 +21,8 @@ export default async function GeneralHatsPage() {
   return (
     <>
       <HattingSubNav active="general" />
-      <PageIntro />
       <div className="gh-wrap">
+        <PageIntro />
       <header className="gh-head">
         <h1>General Hats</h1>
         <p className="gh-sub">

@@ -41,8 +41,8 @@ export default async function PostHatsPage({
   return (
     <>
       <HattingSubNav active="posts" />
-      <PageIntro />
       <div className="ph-wrap">
+        <PageIntro />
         <header className="ph-head">
           <h1>Post Hats</h1>
           <p className="ph-sub">

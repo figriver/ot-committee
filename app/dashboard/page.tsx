@@ -72,8 +72,8 @@ export default async function DashboardPage({
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <StatsSubNav active="my" isAdmin={member.role === 'admin'} />
-      <PageIntro />
       <div className="db-wrap">
+        <PageIntro />
         <div className="db-head">
           <div>
             <h1>My Stats</h1>

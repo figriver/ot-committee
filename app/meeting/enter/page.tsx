@@ -48,8 +48,8 @@ export default async function MeetingEnterPage({
     <>
       <AccountBar email={member.email} isAdmin={isAdmin} />
       <MeetingSubNav active="enter" />
-      <PageIntro />
       <div className="mt-wrap">
+        <PageIntro />
         <div className="mt-head">
           <div>
             <h1>Meeting entry</h1>

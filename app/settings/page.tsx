@@ -31,8 +31,8 @@ export default async function SettingsPage() {
   return (
     <>
       <AccountBar email={admin.email} isAdmin />
-      <PageIntro />
       <div className="set-wrap">
+        <PageIntro />
         <div className="set-head">
           <h1>Settings</h1>
           <Link href="/board" className="set-back">

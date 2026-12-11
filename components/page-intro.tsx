@@ -44,8 +44,14 @@ export function PageIntro() {
 
   useEffect(() => {
     if (!here) return;
+    // A CHOICE ALWAYS WINS. Only when this person has never opened or hidden
+    // this page's strip does the screen decide: open on a computer, one line
+    // on a phone, where three steps would fill the screen before the page did
+    // (Fig, 2026-12-11).
     try {
-      setFolded(localStorage.getItem(foldKey(here.slug)) === '1');
+      const chosen = localStorage.getItem(foldKey(here.slug));
+      if (chosen === '1' || chosen === '0') setFolded(chosen === '1');
+      else setFolded(window.matchMedia('(max-width: 639px)').matches);
     } catch {
       setFolded(false); // no storage: open, which is the useful default
     }

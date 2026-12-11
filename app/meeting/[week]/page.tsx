@@ -46,8 +46,8 @@ export default async function MeetingWeekPage({ params }: { params: Promise<{ we
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <MeetingSubNav active="week" />
-      <PageIntro />
       <div className="mt-wrap">
+        <PageIntro />
         <div className="mt-head">
           <div>
             <h1>Meeting{isCurrent ? ' — this week' : ''}</h1>

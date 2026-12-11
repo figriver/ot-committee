@@ -48,8 +48,8 @@ export default async function CollectionPage({
   return (
     <>
       <AccountBar email={member.email} isAdmin />
-      <PageIntro />
       <div className="col-wrap">
+        <PageIntro />
         <div className="col-head">
           <div>
             <h1>Collection</h1>

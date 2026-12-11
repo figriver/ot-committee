@@ -33,8 +33,8 @@ export default async function MembersPage({
   return (
     <>
       <AccountBar email={admin.email} isAdmin />
-      <PageIntro />
       <div className="members-wrap">
+        <PageIntro />
         <div className="members-head">
           <h1>Members</h1>
           <Link href="/settings" className="members-back">

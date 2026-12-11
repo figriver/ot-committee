@@ -35,9 +35,9 @@ export async function FeedbackChrome({
   children: React.ReactNode;
   /**
    * The "About this page" strip, for the one kit screen that has an article
-   * (/feedback). It is passed in rather than rendered here because the strip
-   * is full-bleed, above `.fb-wrap`, and because the three OWNER screens have
-   * no article and must not get one by accident.
+   * (/feedback). It is passed in rather than rendered here because the three
+   * OWNER screens have no article and must not get one by accident. It goes
+   * INSIDE `.fb-wrap`, so it lines up with the screen's own content.
    */
   intro?: React.ReactNode;
 }) {
@@ -45,8 +45,10 @@ export async function FeedbackChrome({
   return (
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
-      {intro}
-      <div className="fb-wrap">{children}</div>
+      <div className="fb-wrap">
+        {intro}
+        {children}
+      </div>
     </>
   );
 }

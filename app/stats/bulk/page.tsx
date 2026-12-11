@@ -47,8 +47,8 @@ export default async function BulkStatsPage({
     <>
       <AccountBar email={member.email} isAdmin />
       <StatsSubNav active="bulk" isAdmin />
-      <PageIntro />
       <div className="bulk-wrap">
+        <PageIntro />
         <div className="bulk-head">
           <div>
             <h1>Bulk stats entry</h1>

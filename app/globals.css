@@ -8413,18 +8413,36 @@ textarea.invite-input {
 /* ---- "About this page": the strip at the head of each page ----------------
    Fig, 2026-12-09: "this is what you do here, this is how you use it, here's
    the article, and here's the tour". Same tokens as the panel and the tour;
-   the words all come from the one manual entry (components/page-intro.tsx). */
+   the words all come from the one manual entry (components/page-intro.tsx).
+
+   IT SITS INSIDE THE PAGE'S OWN WRAPPER (Fig, 2026-12-11), so it takes that
+   page's centred inset and lines up with the heading under it rather than
+   running to the edge of the screen. Every page has a different max-width —
+   720 on a form, 1400 on the committee board — which is exactly why the inset
+   is inherited rather than written down here. So: no horizontal padding, no
+   background of its own, and a hairline underneath to part it from the page. */
 .pi-strip {
   display: flex;
   align-items: flex-start;
   gap: var(--space-3);
-  background: var(--surface);
   border-bottom: 1px solid var(--border);
-  padding: var(--space-3) var(--space-6);
+  padding: 0 0 var(--space-3);
+  margin: 0 0 var(--space-5);
 }
 .pi-folded {
   align-items: center;
-  padding-block: var(--space-2);
+  padding-bottom: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+/* The board is a full-bleed tree with no content wrapper, so its strip borrows
+   the inset of `.ob-topbar`, the heading right below it. */
+.ob-introwrap {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 20px 0;
+}
+.ob-introwrap .pi-strip {
+  margin-bottom: 0;
 }
 .pi-body {
   flex: 1 1 auto;
@@ -8451,7 +8469,7 @@ textarea.invite-input {
 }
 .pi-steps {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: var(--space-1) var(--space-6);
   margin: 0;
   padding-left: var(--space-5);
@@ -8493,6 +8511,7 @@ textarea.invite-input {
 }
 .pi-strip:not(.pi-folded) .pi-actions {
   margin-top: var(--space-3);
+  margin-left: calc(var(--space-2) * -1);
 }
 .pi-action {
   font: inherit;
@@ -8528,16 +8547,17 @@ textarea.invite-input {
 }
 
 @media (max-width: 639px) {
-  .pi-strip {
-    padding: var(--space-3) var(--space-3);
-  }
-  /* On a phone the one-line form keeps only its label and its chevron — the
-     summary would be three words and an ellipsis, which says nothing. */
+  /* A phone opens on the one-line form (components/page-intro.tsx), so this is
+     what is usually on screen: the label, as much of the summary as fits, and
+     the chevron that opens it. The two buttons are in the open form. */
   .pi-folded .pi-foldedline {
     font-size: var(--text-label);
   }
   .pi-folded .pi-actions {
     display: none;
+  }
+  .ob-introwrap {
+    padding: 12px 14px 0;
   }
   .pi-steps {
     grid-template-columns: 1fr;

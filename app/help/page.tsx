@@ -25,8 +25,8 @@ export default async function HelpIndexPage() {
   return (
     <>
       <AccountBar email={member.email} isAdmin={isAdmin} />
-      <PageIntro />
       <div className="hlp-wrap">
+        <PageIntro />
         <div className="hlp-head">
           <div>
             <h1>Help</h1>

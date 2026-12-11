@@ -47,8 +47,8 @@ export default async function EventsPage({ searchParams }: { searchParams: Promi
   return (
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
-      <PageIntro />
       <div className="ev-wrap">
+        <PageIntro />
         <div className="ev-head">
           <div>
             <h1>Events</h1>

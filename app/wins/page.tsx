@@ -53,8 +53,8 @@ export default async function WinsPage({ searchParams }: { searchParams: Promise
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <MeetingSubNav active="wins" />
-      <PageIntro />
       <div className="wins-wrap">
+        <PageIntro />
         <div className="wins-head">
           <div>
             <h1>Wins &amp; Results</h1>

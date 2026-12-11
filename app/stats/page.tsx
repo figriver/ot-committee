@@ -89,8 +89,8 @@ export default async function ReportPage({
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <StatsSubNav active="enter" isAdmin={member.role === 'admin'} />
-      <PageIntro />
       <div className="rpt-wrap">
+        <PageIntro />
         <div className="rpt-head">
           <h1>Stats</h1>
           <Link href="/dashboard" className="rpt-back">

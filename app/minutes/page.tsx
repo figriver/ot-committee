@@ -19,8 +19,8 @@ export default async function MinutesArchive() {
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <MeetingSubNav active="minutes" />
-      <PageIntro />
       <div className="mt-wrap">
+        <PageIntro />
         <div className="mt-head">
           <div>
             <h1>Past meetings</h1>

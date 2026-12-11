@@ -90,8 +90,8 @@ export default async function CommitteePage({
     <>
       <AccountBar email={member.email} isAdmin={member.role === 'admin'} />
       <StatsSubNav active="committee" isAdmin={member.role === 'admin'} />
-      <PageIntro />
       <div className="cm-wrap">
+        <PageIntro />
         <div className="cm-head">
           <div>
             <h1>Committee Stats</h1>
